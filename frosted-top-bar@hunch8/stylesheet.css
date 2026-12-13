@@ -1,0 +1,15 @@
+/* Frosted Top Bar
+ *
+ * Almost all styling is generated live from the settings window and loaded
+ * as a second stylesheet (see _buildStylesheet in extension.js), so colours,
+ * sizes and spacing can change without logging out.
+ * Everything is scoped to .fgb-panel, so it disappears when the extension is off.
+ */
+
+#panel.fgb-panel {
+  transition-duration: 250ms;
+}
+
+#panel.fgb-panel .panel-button {
+  transition-duration: 150ms;
+}

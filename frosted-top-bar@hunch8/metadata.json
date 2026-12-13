@@ -1,0 +1,10 @@
+{
+  "uuid": "frosted-top-bar@hunch8",
+  "name": "Frosted Top Bar",
+  "description": "Turns the top bar into translucent frosted glass, with an optional floating, rounded style, nicer spacing and a modern clock. Lots of settings: themes, colours, gradient, border, shadow, gaps, text and icon size, clock text and position. Works alongside Blur my Shell and other top-bar extensions.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "settings-schema": "org.gnome.shell.extensions.frosted-top-bar",
+  "url": "https://github.com/joaquimbellot-cpu/extension",
+  "version": 2,
+  "version-name": "2.0"
+}

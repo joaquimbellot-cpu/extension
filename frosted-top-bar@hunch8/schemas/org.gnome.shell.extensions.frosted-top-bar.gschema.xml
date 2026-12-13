@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="frosted-top-bar">
+  <schema id="org.gnome.shell.extensions.frosted-top-bar"
+          path="/org/gnome/shell/extensions/frosted-top-bar/">
+
+    <!-- ===== Glass ===== -->
+
+    <key name="tint-color" type="s">
+      <default>'#1a1b26'</default>
+      <summary>Tint colour</summary>
+      <description>Colour of the glass tint, as #rrggbb or rgb(r,g,b).</description>
+    </key>
+
+    <key name="transparency" type="i">
+      <range min="0" max="100"/>
+      <default>40</default>
+      <summary>Transparency (percent)</summary>
+      <description>0 is a solid bar, 100 is fully see-through.</description>
+    </key>
+
+    <key name="gradient" type="b">
+      <default>false</default>
+      <summary>Two-colour gradient</summary>
+      <description>Blend the tint colour into a second colour.</description>
+    </key>
+
+    <key name="gradient-color" type="s">
+      <default>'#2b3a67'</default>
+      <summary>Second gradient colour</summary>
+    </key>
+
+    <key name="gradient-direction" type="s">
+      <choices>
+        <choice value="horizontal"/>
+        <choice value="vertical"/>
+      </choices>
+      <default>'horizontal'</default>
+      <summary>Gradient direction</summary>
+    </key>
+
+    <key name="blur-mode" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="own"/>
+        <choice value="off"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>Who draws the blur</summary>
+      <description>auto: let Blur my Shell blur the bar when its panel blur is on, otherwise use the built-in blur. own: always use the built-in blur. off: no blur, tint only.</description>
+    </key>
+
+    <key name="blur-strength" type="i">
+      <range min="0" max="100"/>
+      <default>30</default>
+      <summary>Blur strength (built-in blur)</summary>
+    </key>
+
+    <key name="keep-in-overview" type="b">
+      <default>false</default>
+      <summary>Keep the glass in the Activities overview</summary>
+      <description>Off: the bar goes clear in the overview, like normal GNOME.</description>
+    </key>
+
+    <!-- ===== Border and shadow ===== -->
+
+    <key name="border-width" type="i">
+      <range min="0" max="5"/>
+      <default>1</default>
+      <summary>Border thickness in pixels (0 = no border)</summary>
+    </key>
+
+    <key name="border-color" type="s">
+      <default>'rgba(255,255,255,0.12)'</default>
+      <summary>Border colour</summary>
+    </key>
+
+    <key name="shadow" type="b">
+      <default>true</default>
+      <summary>Drop shadow under the bar</summary>
+    </key>
+
+    <key name="shadow-size" type="i">
+      <range min="0" max="40"/>
+      <default>12</default>
+      <summary>Shadow size in pixels</summary>
+    </key>
+
+    <key name="shadow-opacity" type="i">
+      <range min="0" max="100"/>
+      <default>35</default>
+      <summary>Shadow darkness (percent)</summary>
+    </key>
+
+    <!-- ===== Shape and size ===== -->
+
+    <key name="floating" type="b">
+      <default>true</default>
+      <summary>Floating bar</summary>
+      <description>Detach the bar from the screen edges with small gaps.</description>
+    </key>
+
+    <key name="gap-top" type="i">
+      <range min="0" max="40"/>
+      <default>6</default>
+      <summary>Gap above the bar in pixels (floating only)</summary>
+    </key>
+
+    <key name="gap-sides" type="i">
+      <range min="0" max="300"/>
+      <default>8</default>
+      <summary>Gap at the left and right in pixels (floating only)</summary>
+    </key>
+
+    <key name="gap-bottom" type="i">
+      <range min="0" max="40"/>
+      <default>0</default>
+      <summary>Gap below the bar in pixels (floating only)</summary>
+      <description>Extra space between the bar and your windows.</description>
+    </key>
+
+    <key name="corner-radius" type="i">
+      <range min="0" max="40"/>
+      <default>14</default>
+      <summary>Corner roundness in pixels</summary>
+    </key>
+
+    <key name="round-top" type="b">
+      <default>true</default>
+      <summary>Round the top corners</summary>
+    </key>
+
+    <key name="round-bottom" type="b">
+      <default>true</default>
+      <summary>Round the bottom corners</summary>
+    </key>
+
+    <key name="bar-height" type="i">
+      <range min="20" max="64"/>
+      <default>34</default>
+      <summary>Bar height in pixels</summary>
+    </key>
+
+    <key name="bar-padding" type="i">
+      <range min="0" max="40"/>
+      <default>8</default>
+      <summary>Space inside the bar at the left and right ends, in pixels</summary>
+    </key>
+
+    <!-- ===== Buttons and items ===== -->
+
+    <key name="item-spacing" type="i">
+      <range min="2" max="24"/>
+      <default>10</default>
+      <summary>Space around each item in pixels</summary>
+    </key>
+
+    <key name="hover-highlight" type="b">
+      <default>true</default>
+      <summary>Highlight items when the mouse is over them</summary>
+    </key>
+
+    <key name="button-shape" type="s">
+      <choices>
+        <choice value="pill"/>
+        <choice value="rounded"/>
+        <choice value="square"/>
+      </choices>
+      <default>'pill'</default>
+      <summary>Shape of the highlight behind items</summary>
+    </key>
+
+    <key name="hide-activities" type="b">
+      <default>false</default>
+      <summary>Hide the Activities button</summary>
+    </key>
+
+    <key name="clock-position" type="s">
+      <choices>
+        <choice value="left"/>
+        <choice value="center"/>
+        <choice value="right"/>
+      </choices>
+      <default>'center'</default>
+      <summary>Where the clock sits on the bar</summary>
+    </key>
+
+    <!-- ===== Text and icons ===== -->
+
+    <key name="text-color-mode" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+        <choice value="custom"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>Text and icon colour</summary>
+      <description>auto: white on dark glass, dark on light glass. light: always white. dark: always dark. custom: use text-color.</description>
+    </key>
+
+    <key name="text-color" type="s">
+      <default>'#ffffff'</default>
+      <summary>Custom text and icon colour</summary>
+    </key>
+
+    <key name="text-size" type="i">
+      <range min="70" max="150"/>
+      <default>100</default>
+      <summary>Text size (percent)</summary>
+    </key>
+
+    <key name="text-weight" type="s">
+      <choices>
+        <choice value="default"/>
+        <choice value="normal"/>
+        <choice value="medium"/>
+        <choice value="semibold"/>
+        <choice value="bold"/>
+      </choices>
+      <default>'default'</default>
+      <summary>Text weight</summary>
+    </key>
+
+    <key name="icon-size" type="i">
+      <range min="70" max="150"/>
+      <default>100</default>
+      <summary>Icon size (percent)</summary>
+    </key>
+
+    <!-- ===== Clock ===== -->
+
+    <key name="modern-clock" type="b">
+      <default>true</default>
+      <summary>Modern clock style</summary>
+      <description>Semi-bold clock with even-width digits.</description>
+    </key>
+
+    <key name="clock-font" type="s">
+      <default>''</default>
+      <summary>Clock font family</summary>
+      <description>Leave empty to keep the system font.</description>
+    </key>
+
+    <key name="clock-size" type="i">
+      <range min="70" max="160"/>
+      <default>100</default>
+      <summary>Clock text size (percent, on top of the general text size)</summary>
+    </key>
+
+    <key name="clock-format" type="s">
+      <default>''</default>
+      <summary>Custom clock text</summary>
+      <description>A date format such as '%a %d %b  %H:%M'. Leave empty to use GNOME's own clock.</description>
+    </key>
+  </schema>
+</schemalist>
