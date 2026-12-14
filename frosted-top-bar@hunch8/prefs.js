@@ -1,14 +1,18 @@
 // Settings window for Frosted Top Bar (GNOME 45+).
 //
-// Four tabs: Look, Layout, Text & clock, Help.
+// Five tabs: Look, Layout, Text & clock, Lock screen, Help.
 // Every control writes straight to GSettings, and the extension restyles the
-// bar right away, so there is no "Save" button.
+// bar (and the next lock screen) right away, so there is no "Save" button.
 
 import Adw from 'gi://Adw';
 import Cairo from 'cairo';
 import Gdk from 'gi://Gdk';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
+import Graphene from 'gi://Graphene';
+import Gsk from 'gi://Gsk';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 
@@ -92,6 +96,207 @@ const PRESETS = [
         },
     },
 ];
+
+// Quick looks for the lock screen. Keys not listed keep their current value.
+const LOCK_KEYS = [
+    'lockscreen-blur', 'lockscreen-blur-strength', 'lockscreen-darkness',
+    'lockscreen-tint-color', 'lockscreen-tint',
+];
+
+const LOCK_PRESETS = [
+    {
+        name: 'Clear',
+        description: 'Sharp wallpaper, a little darker so the clock is easy to read',
+        values: {'lockscreen-blur': false, 'lockscreen-darkness': 15, 'lockscreen-tint': 0},
+    },
+    {
+        name: 'Crystal',
+        description: 'Exactly your wallpaper, nothing added',
+        values: {'lockscreen-blur': false, 'lockscreen-darkness': 0, 'lockscreen-tint': 0},
+    },
+    {
+        name: 'Soft frost',
+        description: 'A light blur',
+        values: {
+            'lockscreen-blur': true, 'lockscreen-blur-strength': 20,
+            'lockscreen-darkness': 20, 'lockscreen-tint': 0,
+        },
+    },
+    {
+        name: 'Night',
+        description: 'Clear, with a deep blue tint',
+        values: {
+            'lockscreen-blur': false, 'lockscreen-darkness': 10,
+            'lockscreen-tint-color': '#0f2b5b', 'lockscreen-tint': 40,
+        },
+    },
+    {
+        name: 'GNOME default',
+        description: 'Strong blur and darker, like normal Ubuntu',
+        values: {
+            'lockscreen-blur': true, 'lockscreen-blur-strength': 90,
+            'lockscreen-darkness': 35, 'lockscreen-tint': 0,
+        },
+    },
+];
+
+/** Read the lock screen look from settings, or from a quick look's values. */
+function lockLook(settings, values = {}) {
+    const get = (key, kind) => key in values ? values[key]
+        : kind === 'b' ? settings.get_boolean(key)
+            : kind === 'i' ? settings.get_int(key) : settings.get_string(key);
+    return {
+        blur: get('lockscreen-blur', 'b'),
+        strength: get('lockscreen-blur-strength', 'i'),
+        darkness: get('lockscreen-darkness', 'i'),
+        tintColor: get('lockscreen-tint-color', 's'),
+        tint: get('lockscreen-tint', 'i'),
+    };
+}
+
+/** Width of the screen, to scale the blur in the small pictures. */
+function screenWidth() {
+    try {
+        const monitors = Gdk.Display.get_default()?.get_monitors();
+        const monitor = monitors?.get_n_items() ? monitors.get_item(0) : null;
+        const w = monitor?.get_geometry().width;
+        if (w > 0)
+            return w;
+    } catch (_e) {
+        // fall through
+    }
+    return 1920;
+}
+
+/**
+ * A small picture of the lock screen: your wallpaper, blurred (or not),
+ * darkened and tinted the same way the extension does it, with the clock.
+ */
+const LockPreview = GObject.registerClass(
+class FrostedTopBarLockPreview extends Gtk.Widget {
+    _init(width, height, bigClock) {
+        super._init({halign: Gtk.Align.CENTER, overflow: Gtk.Overflow.HIDDEN});
+        this._w = width;
+        this._h = height;
+        this._bigClock = bigClock;
+        this._texture = null;
+        this._look = null;
+        this._clock24 = true;
+    }
+
+    setTexture(texture) {
+        this._texture = texture;
+        this.queue_draw();
+    }
+
+    setLook(look) {
+        this._look = look;
+        this.queue_draw();
+    }
+
+    setClock24(on) {
+        this._clock24 = on;
+        this.queue_draw();
+    }
+
+    vfunc_measure(orientation, _forSize) {
+        const n = orientation === Gtk.Orientation.HORIZONTAL ? this._w : this._h;
+        return [n, n, -1, -1];
+    }
+
+    vfunc_snapshot(snapshot) {
+        const w = this.get_width();
+        const h = this.get_height();
+        const look = this._look;
+        if (!look || w <= 0 || h <= 0)
+            return;
+        const full = new Graphene.Rect().init(0, 0, w, h);
+        const corners = new Gsk.RoundedRect().init_from_rect(full, this._bigClock ? 12 : 8);
+        snapshot.push_rounded_clip(corners);
+
+        // Wallpaper, blurred like the real lock screen (scaled down to this size).
+        const radius = look.blur ? look.strength * w / screenWidth() : 0;
+        if (radius > 0.3)
+            snapshot.push_blur(radius);
+        const pad = Math.ceil(radius * 1.5);
+        const area = new Graphene.Rect().init(-pad, -pad, w + 2 * pad, h + 2 * pad);
+        if (this._texture) {
+            // Cover the whole area, like a wallpaper does.
+            const tw = this._texture.get_width();
+            const th = this._texture.get_height();
+            const k = Math.max(area.get_width() / tw, area.get_height() / th);
+            const dw = tw * k, dh = th * k;
+            snapshot.append_texture(this._texture, new Graphene.Rect().init(
+                area.get_x() + (area.get_width() - dw) / 2,
+                area.get_y() + (area.get_height() - dh) / 2, dw, dh));
+        } else {
+            const cr = snapshot.append_cairo(area);
+            drawFallbackWallpaper(cr, area.get_x(), area.get_y(), area.get_width(), area.get_height());
+            cr.$dispose();
+        }
+        if (radius > 0.3)
+            snapshot.pop();
+
+        // Darkness and tint, mixed into one layer like the extension does.
+        const dark = look.darkness / 100;
+        const tint = look.tint / 100;
+        const alpha = 1 - (1 - dark) * (1 - tint);
+        if (alpha > 0.001) {
+            const c = parseRgba(look.tintColor);
+            const shade = new Gdk.RGBA();
+            shade.red = c.red * tint / alpha;
+            shade.green = c.green * tint / alpha;
+            shade.blue = c.blue * tint / alpha;
+            shade.alpha = alpha;
+            snapshot.append_color(shade, full);
+        }
+
+        // The clock: big time, with the date under it, like GNOME's lock screen.
+        const now = GLib.DateTime.new_now_local();
+        const time = now.format(this._clock24 ? '%H:%M' : '%-I:%M') ?? '';
+        const date = now.format('%A %-d %B') ?? '';
+        const timeSize = Math.round(h * (this._bigClock ? 0.2 : 0.24));
+        const dateSize = Math.max(6, Math.round(timeSize * 0.3));
+        const drawText = (text, px, weight, y) => {
+            const layout = this.create_pango_layout(text);
+            const font = Pango.FontDescription.from_string('Sans');
+            font.set_absolute_size(px * Pango.SCALE);
+            font.set_weight(weight);
+            layout.set_font_description(font);
+            const [, logical] = layout.get_pixel_extents();
+            const x = (w - logical.width) / 2;
+            for (const [dx, dy, color] of [[0, 1, 'rgba(0,0,0,0.35)'], [0, 0, 'white']]) {
+                snapshot.save();
+                snapshot.translate(new Graphene.Point({x: x + dx, y: y + dy}));
+                snapshot.append_layout(layout, parseRgba(color));
+                snapshot.restore();
+            }
+            return logical.height;
+        };
+        const timeHeight = drawText(time, timeSize, Pango.Weight.LIGHT, h * 0.26);
+        if (this._bigClock)
+            drawText(date, dateSize, Pango.Weight.NORMAL, h * 0.26 + timeHeight);
+
+        snapshot.pop();
+    }
+});
+
+/** Used when the wallpaper cannot be loaded (a slideshow, or a plain colour). */
+function drawFallbackWallpaper(cr, x, y, w, h) {
+    const g = new Cairo.LinearGradient(x, y, x + w, y + h);
+    g.addColorStopRGB(0, 0.47, 0.16, 0.36);
+    g.addColorStopRGB(1, 0.91, 0.33, 0.13);
+    cr.rectangle(x, y, w, h);
+    cr.setSource(g);
+    cr.fill();
+    // A few shapes, so you can see the blur.
+    const shapes = [[0.25, 0.65, 0.18, [1, 0.8, 0.4]], [0.7, 0.4, 0.22, [0.3, 0.1, 0.35]], [0.85, 0.85, 0.12, [1, 1, 1]]];
+    for (const [cx, cy, r, [red, green, blue]] of shapes) {
+        cr.setSourceRGBA(red, green, blue, 0.75);
+        cr.arc(x + cx * w, y + cy * h, r * Math.min(w, h), 0, 2 * Math.PI);
+        cr.fill();
+    }
+}
 
 // Clock text examples: [label, format]. '' = GNOME's clock, null = "custom".
 const CLOCK_LAYOUTS = [
@@ -236,6 +441,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         window.add(this._lookPage(settings));
         window.add(this._layoutPage(settings));
         window.add(this._textPage(settings));
+        window.add(this._lockPage(settings));
         window.add(this._helpPage(settings));
     }
 
@@ -635,7 +841,190 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
     }
 
     // ======================================================================
-    // Tab 4: Help
+    // Tab 4: Lock screen
+    // ======================================================================
+
+    _lockPage(settings) {
+        const page = new Adw.PreferencesPage({
+            title: 'Lock screen',
+            icon_name: 'system-lock-screen-symbolic',
+        });
+
+        const texture = this._wallpaperTexture();
+        const iface = this._interfaceSettings();
+        const clock24 = () => !iface || !iface.settings_schema.has_key('clock-format') ||
+            iface.get_string('clock-format') === '24h';
+        const previews = [];
+        const makePreview = (w, h, big, values) => {
+            const preview = new LockPreview(w, h, big);
+            preview.setTexture(texture);
+            preview.setClock24(clock24());
+            preview.setLook(lockLook(settings, values));
+            previews.push([preview, values]);
+            return preview;
+        };
+
+        // ---- Preview and main switch ----
+        const main = new Adw.PreferencesGroup({
+            title: 'Lock screen',
+            description: 'How your screen looks when it is locked. Only the wallpaper changes: ' +
+                'your open windows always stay hidden. While this is on, it also wins over ' +
+                'Blur my Shell\'s lock screen blur.',
+        });
+        page.add(main);
+        const big = makePreview(400, 225, true, undefined);
+        big.margin_top = 6;
+        big.tooltip_text = 'A preview with your wallpaper. Use "Lock" below to see the real thing.';
+        main.add(big);
+
+        const onOff = new Adw.PreferencesGroup();
+        page.add(onOff);
+        onOff.add(this._switchRow(settings, 'lockscreen-custom', 'Change the lock screen',
+            'Off: back to the normal blurred lock screen'));
+
+        // ---- Quick looks ----
+        const quick = new Adw.PreferencesGroup({
+            title: 'Quick looks',
+            description: 'Click one to try it, then fine-tune it below.',
+        });
+        page.add(quick);
+        const flow = new Gtk.FlowBox({
+            selection_mode: Gtk.SelectionMode.NONE,
+            homogeneous: true,
+            min_children_per_line: 2,
+            max_children_per_line: 5,
+            column_spacing: 10,
+            row_spacing: 10,
+        });
+        for (const preset of LOCK_PRESETS) {
+            const box = new Gtk.Box({
+                orientation: Gtk.Orientation.VERTICAL,
+                spacing: 6,
+                margin_top: 6,
+                margin_bottom: 6,
+            });
+            box.append(makePreview(112, 63, false, preset.values));
+            box.append(new Gtk.Label({label: preset.name}));
+            const button = new Gtk.Button({child: box, tooltip_text: preset.description});
+            button.connect('clicked', () => {
+                const v = {};
+                for (const key of LOCK_KEYS)
+                    v[key] = key in preset.values ? preset.values[key] : settings.get_value(key).deepUnpack();
+                settings.delay();
+                settings.set_boolean('lockscreen-custom', true);
+                for (const [key, value] of Object.entries(v)) {
+                    if (typeof value === 'boolean')
+                        settings.set_boolean(key, value);
+                    else if (typeof value === 'number')
+                        settings.set_int(key, value);
+                    else
+                        settings.set_string(key, value);
+                }
+                settings.apply();
+            });
+            flow.append(button);
+        }
+        quick.add(flow);
+
+        // ---- Fine-tune ----
+        const bg = new Adw.PreferencesGroup({title: 'Background'});
+        page.add(bg);
+        bg.add(this._switchRow(settings, 'lockscreen-blur', 'Blur the wallpaper',
+            'Off: your wallpaper stays sharp and clear'));
+        const strength = this._scaleRow(settings, 'lockscreen-blur-strength', 'Blur strength',
+            'The normal lock screen is about 90', 0, 100, '');
+        bg.add(strength);
+        bg.add(this._scaleRow(settings, 'lockscreen-darkness', 'Darkness',
+            '0 = as bright as your wallpaper. A little keeps the clock easy to read.', 0, 100, '%'));
+        bg.add(this._colorRow(settings, 'lockscreen-tint-color', 'Tint colour',
+            'A colour laid over the wallpaper', false));
+        bg.add(this._scaleRow(settings, 'lockscreen-tint', 'Tint strength', '0 = no tint', 0, 100, '%'));
+
+        this._sensitiveWhen(settings, [strength], 'lockscreen-blur', s => s.get_boolean('lockscreen-blur'));
+        const custom = s => s.get_boolean('lockscreen-custom');
+        this._sensitiveWhen(settings, [quick, bg], 'lockscreen-custom', custom);
+
+        // ---- Try it ----
+        const tryIt = new Adw.PreferencesGroup({title: 'Try it'});
+        page.add(tryIt);
+        const lockRow = new Adw.ActionRow({
+            title: 'Lock the screen now',
+            subtitle: 'To see the real lock screen. Type your password to come back here.',
+        });
+        const lockBtn = new Gtk.Button({label: 'Lock', valign: Gtk.Align.CENTER});
+        lockBtn.add_css_class('suggested-action');
+        lockBtn.connect('clicked', () => this._lockScreenNow());
+        lockRow.add_suffix(lockBtn);
+        lockRow.activatable_widget = lockBtn;
+        tryIt.add(lockRow);
+        tryIt.add(new Adw.ActionRow({
+            title: 'The login screen is not changed',
+            subtitle: 'The screen where you pick your name after turning on the computer is drawn ' +
+                'by the system before your extensions start, so it keeps its normal look.',
+            subtitle_lines: 0,
+        }));
+
+        // Keep the pictures up to date.
+        const refresh = () => {
+            for (const [preview, values] of previews) {
+                preview.setLook(lockLook(settings, values));
+                preview.setClock24(clock24());
+            }
+        };
+        for (const key of ['lockscreen-custom', ...LOCK_KEYS])
+            this._watch(settings, `changed::${key}`, refresh);
+        if (iface)
+            this._watch(iface, 'changed::clock-format', refresh);
+
+        return page;
+    }
+
+    /** Your current wallpaper, made small, for the previews. Null if it cannot be loaded. */
+    _wallpaperTexture() {
+        try {
+            const source = Gio.SettingsSchemaSource.get_default();
+            if (!source.lookup('org.gnome.desktop.background', true))
+                return null;
+            const bg = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
+            if (bg.get_string('picture-options') === 'none')
+                return null;
+            const iface = this._interfaceSettings();
+            const dark = iface?.settings_schema.has_key('color-scheme') &&
+                iface.get_string('color-scheme') === 'prefer-dark';
+            let uri = dark && bg.settings_schema.has_key('picture-uri-dark')
+                ? bg.get_string('picture-uri-dark') : '';
+            if (!uri)
+                uri = bg.get_string('picture-uri');
+            const path = uri ? Gio.File.new_for_commandline_arg(uri).get_path() : null;
+            if (!path || /\.xml$/i.test(path))
+                return null;
+            const pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 800, -1, true);
+            return Gdk.Texture.new_for_pixbuf(pixbuf);
+        } catch (e) {
+            console.log(`[Frosted Top Bar] Could not load the wallpaper for the preview: ${e}`);
+            return null;
+        }
+    }
+
+    _lockScreenNow() {
+        Gio.DBus.session.call(
+            'org.gnome.ScreenSaver', '/org/gnome/ScreenSaver', 'org.gnome.ScreenSaver',
+            'Lock', null, null, Gio.DBusCallFlags.NONE, -1, null,
+            (conn, res) => {
+                try {
+                    conn.call_finish(res);
+                } catch (_e) {
+                    try {
+                        GLib.spawn_command_line_async('loginctl lock-session');
+                    } catch (e) {
+                        console.log(`[Frosted Top Bar] Could not lock the screen: ${e}`);
+                    }
+                }
+            });
+    }
+
+    // ======================================================================
+    // Tab 5: Help
     // ======================================================================
 
     _helpPage(settings) {
@@ -717,6 +1106,8 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         page.add(trouble);
         trouble.add(this._commandRow('Turn the extension off', `gnome-extensions disable ${UUID}`));
         trouble.add(this._commandRow('Turn it back on', `gnome-extensions enable ${UUID}`));
+        trouble.add(this._commandRow('Normal lock screen back (keeps the top bar)',
+            'dconf write /org/gnome/shell/extensions/frosted-top-bar/lockscreen-custom false'));
         trouble.add(this._commandRow('Open this window from Terminal', `gnome-extensions prefs ${UUID}`));
 
         return page;

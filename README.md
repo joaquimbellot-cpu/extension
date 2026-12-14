@@ -4,6 +4,9 @@ A GNOME Shell extension for Ubuntu that turns the black top bar into frosted gla
 You can make the bar float with rounded corners, and change its colours, shape, text
 and clock from a settings window.
 
+It also makes the **lock screen clear** instead of blurred, with settings for blur,
+darkness and a colour tint.
+
 Works on GNOME Shell 45 and newer (Ubuntu 23.10, 24.04, 24.10, 25.04, 25.10, 26.04).
 Tested on GNOME Shell 46 (Ubuntu 24.04).
 
@@ -37,7 +40,7 @@ Changes show up straight away, without logging out.
 
 ![The settings window](docs/settings-window.png)
 
-The settings window has four tabs:
+The settings window has five tabs:
 
 - **Look**
   - Quick themes: Midnight glass, Frosted white, Crystal clear, Ocean, Sunset, Mint,
@@ -60,12 +63,43 @@ The settings window has four tabs:
   - GNOME's own clock options: 24-hour clock, day of the week, date, seconds.
   - Custom clock text, with ready-made examples and a live preview.
     For example `%a %-d %b  %H:%M` shows "Sat 13 Dec  14:05".
+- **Lock screen**
+  - A live preview with your own wallpaper.
+  - Quick looks: Clear, Crystal, Soft frost, Night, GNOME default. One click to try one.
+  - Blur on or off, blur strength, darkness, tint colour and tint strength.
+  - A **Lock** button, to see the real lock screen straight away.
 - **Help**
   - Your GNOME version, a reset button that puts everything back to the default look,
     and commands you can copy if something goes wrong.
 
 All of this also applies to icons from your other top-bar extensions, such as a
 music mini player.
+
+## Lock screen
+
+![The lock screen: normal, Clear, Soft frost and Night](docs/lock-screen-looks.png)
+
+Normally Ubuntu shows your wallpaper very blurred and darker when the screen is locked.
+With this extension the wallpaper stays **clear** (sharp, just a little darker so the
+clock is easy to read). Change it on the **Lock screen** tab:
+
+- **Blur the wallpaper**: off keeps it sharp. Turn it on and pick a **blur strength**
+  (the normal lock screen is about 90).
+- **Darkness**: 0 shows your wallpaper as bright as it is.
+- **Tint colour** and **tint strength**: lay a colour over the wallpaper.
+- **Change the lock screen**: switch it off to get the normal blurred lock screen back.
+
+Press **Lock** on that tab to see the result. Type your password to come back.
+
+Good to know:
+
+- Only the wallpaper changes. Your open windows always stay hidden while the screen is locked.
+- The **login screen** (where you pick your name after turning the computer on) is drawn
+  by the system before extensions start, so it keeps its normal look.
+- If Blur my Shell's **Lock screen** blur is on, these settings win while
+  "Change the lock screen" is on. Nothing needs to be switched off in Blur my Shell.
+
+![The Lock screen tab](docs/lock-screen-settings.png)
 
 ## About Blur my Shell
 
@@ -81,6 +115,8 @@ The **Blur** setting is on "Automatic" by default:
 
 ## Undo it
 
+- **Normal lock screen back, keep the top bar:** on the **Lock screen** tab, switch off
+  **Change the lock screen**.
 - **Turn it off:** switch it off in the Extensions app, or run
   `gnome-extensions disable frosted-top-bar@hunch8`
 - **Remove it completely** (also forgets its settings): paste this into Terminal, then
@@ -116,6 +152,7 @@ Your computer comes back with the normal top bar.
 ```
 frosted-top-bar@hunch8/       the extension (ESM, GNOME 45+)
   extension.js                restyles the bar; generates a stylesheet from the settings
+  lockscreen.js               the lock screen background (blur, darkness, tint)
   prefs.js                    the settings window (libadwaita)
   stylesheet.css              small static styles
   schemas/                    GSettings schema
@@ -130,6 +167,13 @@ regenerated `install-frosted-top-bar.sh`.
 Why a generated stylesheet instead of inline styles: GNOME clears the top bar's inline
 style whenever the Activities overview closes, and St copies CSS margins onto the actor on
 every restyle. Putting the look in a stylesheet keeps it in place.
+
+Why the extension also runs on the lock screen: metadata.json has
+`"session-modes": ["user", "unlock-dialog"]`, so GNOME keeps it on while the screen is
+locked. The top bar part switches itself off while locked (as GNOME did before) and comes
+back after unlocking; only lockscreen.js stays active. It gives each new unlock dialog its
+own background methods, so it wins over GNOME's blur and over Blur my Shell's lock screen
+patch, whichever extension loaded first.
 
 Why the built-in blur sits on its own layer: GNOME draws the top bar into an off-screen
 buffer, so a background blur placed on the bar itself only sees an empty buffer. The blur
