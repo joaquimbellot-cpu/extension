@@ -252,5 +252,45 @@
       <summary>Custom clock text</summary>
       <description>A date format such as '%a %d %b  %H:%M'. Leave empty to use GNOME's own clock.</description>
     </key>
+
+    <!-- ===== Lock screen ===== -->
+
+    <key name="lockscreen-custom" type="b">
+      <default>true</default>
+      <summary>Change the lock screen</summary>
+      <description>On: the lock screen background uses the settings below (and wins over Blur my Shell's lock screen blur). Off: GNOME or Blur my Shell decides.</description>
+    </key>
+
+    <key name="lockscreen-blur" type="b">
+      <default>false</default>
+      <summary>Blur the lock screen wallpaper</summary>
+      <description>Off: the wallpaper stays sharp and clear.</description>
+    </key>
+
+    <key name="lockscreen-blur-strength" type="i">
+      <range min="0" max="100"/>
+      <default>30</default>
+      <summary>Lock screen blur strength</summary>
+      <description>GNOME's own lock screen blur is about 90.</description>
+    </key>
+
+    <key name="lockscreen-darkness" type="i">
+      <range min="0" max="100"/>
+      <default>15</default>
+      <summary>Lock screen darkness (percent)</summary>
+      <description>0 shows the wallpaper as bright as normal. GNOME's own lock screen is about 35.</description>
+    </key>
+
+    <key name="lockscreen-tint-color" type="s">
+      <default>'#2b3a67'</default>
+      <summary>Lock screen tint colour</summary>
+    </key>
+
+    <key name="lockscreen-tint" type="i">
+      <range min="0" max="100"/>
+      <default>0</default>
+      <summary>Lock screen tint strength (percent)</summary>
+      <description>0 means no tint.</description>
+    </key>
   </schema>
 </schemalist>

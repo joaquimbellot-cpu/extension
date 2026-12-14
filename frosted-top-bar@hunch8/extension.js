@@ -10,6 +10,10 @@
 //    style when the Activities overview closes.
 //  * The blur is either our own Shell.BlurEffect on a layer behind the bar,
 //    or left to Blur my Shell.
+//  * The lock screen look (clear or blurred wallpaper, darkness, tint) is in
+//    lockscreen.js. That part keeps running while the screen is locked
+//    ("unlock-dialog" session mode); the top bar part is switched off while
+//    locked and back on after unlocking, as GNOME did before.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -20,6 +24,8 @@ import Shell from 'gi://Shell';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import {LockScreenLook} from './lockscreen.js';
 
 const BMS_UUID = 'blur-my-shell@aunetx';
 const BMS_PANEL_SCHEMA = 'org.gnome.shell.extensions.blur-my-shell.panel';
@@ -78,6 +84,40 @@ function sanitizeFont(str) {
 export default class FrostedTopBarExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
+        this._topBarOn = false;
+
+        this._lockScreen = new LockScreenLook(this._settings);
+        this._lockScreen.enable();
+
+        this._sessionModeId = Main.sessionMode.connect('updated', () => this._syncSessionMode());
+        this._syncSessionMode();
+    }
+
+    disable() {
+        if (this._sessionModeId) {
+            Main.sessionMode.disconnect(this._sessionModeId);
+            this._sessionModeId = 0;
+        }
+        if (this._topBarOn)
+            this._disableTopBar();
+        this._lockScreen?.disable();
+        this._lockScreen = null;
+        this._settings = null;
+    }
+
+    /** The top bar look is only for the normal desktop, not the lock screen. */
+    _syncSessionMode() {
+        const locked = Main.sessionMode.isLocked || Main.sessionMode.currentMode === 'unlock-dialog';
+        if (locked && this._topBarOn)
+            this._disableTopBar();
+        else if (!locked && !this._topBarOn)
+            this._enableTopBar();
+    }
+
+    // ---- Top bar: switching on and off --------------------------------------
+
+    _enableTopBar() {
+        this._topBarOn = true;
         this._panel = Main.panel;
         this._inOverview = Main.overview.visible;
         this._blurBox = null;
@@ -108,7 +148,10 @@ export default class FrostedTopBarExtension extends Extension {
 
         this._panel.add_style_class_name(PANEL_CLASS);
 
-        this._settingsId = this._settings.connect('changed', () => this._queueUpdate());
+        this._settingsId = this._settings.connect('changed', (_s, key) => {
+            if (!key.startsWith('lockscreen-'))
+                this._queueUpdate();
+        });
         this._overviewShowingId = Main.overview.connect('showing', () => {
             this._inOverview = true;
             this._update();
@@ -129,7 +172,8 @@ export default class FrostedTopBarExtension extends Extension {
         this._update();
     }
 
-    disable() {
+    _disableTopBar() {
+        this._topBarOn = false;
         if (this._updateId) {
             GLib.source_remove(this._updateId);
             this._updateId = 0;
@@ -151,7 +195,6 @@ export default class FrostedTopBarExtension extends Extension {
             this._panel.remove_style_class_name(TINTED_CLASS);
         }
 
-        this._settings = null;
         this._panel = null;
         this._dateMenu = null;
         this._clockLabel = null;
@@ -455,6 +498,9 @@ export default class FrostedTopBarExtension extends Extension {
         const parent = box.get_parent();
         if (parent === target && pos !== 'center')
             return;
+        // Adding an actor to a parent shows it. Keep it hidden if GNOME hid
+        // it (the lock screen hides the top bar clock).
+        const wasVisible = box.visible;
         if (parent)
             parent.remove_child(box);
         const n = target.get_n_children();
@@ -462,6 +508,7 @@ export default class FrostedTopBarExtension extends Extension {
             target.add_child(box);
         else
             target.insert_child_at_index(box, index);
+        box.visible = wasVisible;
         this._clockMoved = pos !== 'center';
     }
 
@@ -548,7 +595,10 @@ export default class FrostedTopBarExtension extends Extension {
             box.hide();
             this._activitiesHidden = true;
         } else if (this._activitiesHidden) {
-            box.show();
+            // Only bring it back where GNOME shows it (not on the lock screen).
+            const left = Main.sessionMode.panel?.left;
+            if (!Array.isArray(left) || left.includes('activities'))
+                box.show();
             this._activitiesHidden = false;
         }
     }

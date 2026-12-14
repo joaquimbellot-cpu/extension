@@ -16,6 +16,7 @@ OUT="$ROOT/install-frosted-top-bar.sh"
 DELIM="EOF_FROSTED_TOP_BAR_FILE"
 FILES=(
   extension.js
+  lockscreen.js
   prefs.js
   stylesheet.css
   metadata.json
@@ -41,7 +42,7 @@ grep -q '"shell-version": \[' "$SRC/metadata.json" || {
 glib-compile-schemas --strict --dry-run "$SRC/schemas"
 if command -v node >/dev/null; then
   tmp="$(mktemp -d)"
-  for f in extension.js prefs.js; do
+  for f in extension.js lockscreen.js prefs.js; do
     cp "$SRC/$f" "$tmp/${f%.js}.mjs"
     node --check "$tmp/${f%.js}.mjs"
   done
