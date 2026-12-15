@@ -39,7 +39,7 @@ const PRESETS = [
     {
         name: 'Floating glass',
         description: 'Dark frosted glass floating below the screen edge, with rounded corners',
-        values: {'floating': true, 'shadow': true},
+        values: {'floating': true, 'shadow': true, 'border-width': 1, 'bar-height': 34},
     },
     {
         name: 'Frosted white',
@@ -87,7 +87,7 @@ const PRESETS = [
         name: 'Floating island',
         description: 'A shorter, pill-shaped bar floating in the middle',
         values: {
-            'floating': true, 'shadow': true, 'gap-top': 8, 'gap-sides': 140, 'corner-radius': 40, 'bar-height': 36,
+            'floating': true, 'shadow': true, 'border-width': 1, 'gap-top': 8, 'gap-sides': 140, 'corner-radius': 40, 'bar-height': 36,
             'bar-padding': 14, 'shadow-size': 18, 'shadow-opacity': 45,
         },
     },
@@ -1065,12 +1065,10 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         about.add(new Adw.ActionRow({
             title: 'Using Blur my Shell?',
             subtitle:
-                'With Blur set to "Automatic", Blur my Shell does the blurring when its "Panel" blur ' +
-                'is switched on, and this extension adds the colour and shape. For the best match, ' +
-                'open Blur my Shell > Panel and turn off "Override background". Blur my Shell always ' +
-                'blurs the full-width strip at the top, so if you make the bar float, that strip ' +
-                'shows like a second bar: then set Blur to "Built-in blur" on the Look tab and ' +
-                'switch off "Panel" in Blur my Shell.',
+                'The bar blurs what is behind it by itself ("Built-in blur" on the Look tab). ' +
+                'You can switch off "Panel" in Blur my Shell, it is not needed for the top bar. ' +
+                'If your browser or other windows look blurry or see-through, that comes from ' +
+                'Blur my Shell > Applications, not from this extension.',
             subtitle_lines: 0,
         }));
 

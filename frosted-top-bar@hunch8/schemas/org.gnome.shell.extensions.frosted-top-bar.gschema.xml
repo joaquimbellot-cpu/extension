@@ -44,7 +44,7 @@
         <choice value="own"/>
         <choice value="off"/>
       </choices>
-      <default>'auto'</default>
+      <default>'own'</default>
       <summary>Who draws the blur</summary>
       <description>auto: let Blur my Shell blur the bar when its panel blur is on, otherwise use the built-in blur. own: always use the built-in blur. off: no blur, tint only.</description>
     </key>
@@ -65,7 +65,7 @@
 
     <key name="border-width" type="i">
       <range min="0" max="5"/>
-      <default>1</default>
+      <default>0</default>
       <summary>Border thickness in pixels (0 = no border)</summary>
     </key>
 
@@ -136,7 +136,7 @@
 
     <key name="bar-height" type="i">
       <range min="20" max="64"/>
-      <default>34</default>
+      <default>32</default>
       <summary>Bar height in pixels</summary>
     </key>
 

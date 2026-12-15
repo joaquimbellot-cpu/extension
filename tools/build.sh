@@ -110,12 +110,21 @@ glib-compile-schemas "\$DIR/schemas"
 echo "Files written to \$DIR"
 
 # Version 4 changed the default to a full-width bar that fills the whole top
-# of the screen. Coming from an older version, switch to that once.
-if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 4 ]; then
-  for KEY in floating shadow; do
+# of the screen. Version 5 made the built-in blur the default, dropped the
+# line under the bar and set the height to 32 px (no half-pixel seam with
+# 125% or 150% screen scaling). Coming from an older version, switch once.
+reset_keys() {
+  for KEY in "\$@"; do
     gsettings --schemadir "\$DIR/schemas" reset org.gnome.shell.extensions.frosted-top-bar "\$KEY" 2>/dev/null || true
   done
+}
+if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 4 ]; then
+  reset_keys floating shadow
   echo "The bar now fills the whole top of the screen (no floating gap)."
+fi
+if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 5 ]; then
+  reset_keys blur-mode bar-height border-width
+  echo "The bar now uses its own blur, with no line under it."
 fi
 
 # 4. Turn it on

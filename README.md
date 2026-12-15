@@ -105,16 +105,14 @@ Good to know:
 
 ## About Blur my Shell
 
-The **Blur** setting is on "Automatic" by default:
+The bar uses its own **Built-in blur** by default, so it does not need Blur my Shell:
 
-- If Blur my Shell's **Panel** blur is on, Blur my Shell does the blurring and this
-  extension adds the tint, shape and spacing. Nothing is blurred twice.
-- For the best match, open Blur my Shell's settings, go to **Panel** and turn off
-  **Override background**.
-- If Blur my Shell's Panel blur is off (or Blur my Shell is off), the built-in blur is used.
-- Blur my Shell always blurs the full-width strip at the top of the screen. If you turn on
-  Floating, that strip shows around the floating bar like a second bar. To avoid it, choose
-  **Built-in blur** and switch off **Panel** in Blur my Shell.
+- You can switch off **Panel** in Blur my Shell. It is not needed for the top bar.
+- If you'd rather let Blur my Shell blur the bar, set Blur to **Automatic**. Blur my Shell
+  always blurs the full-width strip at the top of the screen, so keep Floating off then.
+- If your browser or other windows look blurry or see-through (for example around the
+  address bar), that comes from Blur my Shell's **Applications** page, not from this
+  extension. Turn it off there.
 
 ## Undo it
 
