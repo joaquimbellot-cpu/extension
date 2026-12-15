@@ -1615,17 +1615,30 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
     }
 
     _applyPreset(settings, preset) {
-        const v = this._presetValues(settings, preset);
-        settings.delay();
-        for (const [key, value] of Object.entries(v)) {
-            if (typeof value === 'boolean')
-                settings.set_boolean(key, value);
-            else if (typeof value === 'number')
-                settings.set_int(key, value);
-            else
-                settings.set_string(key, value);
+        this._saveAll(this._presetValues(settings, preset));
+    }
+
+    /**
+     * Save several settings in one go, so the bar restyles once.
+     *
+     * This uses its own short-lived settings object on purpose. Once delay()
+     * is called on a settings object it stays in "save later" mode for good,
+     * so calling it on the window's main settings object would stop every
+     * later switch, slider and colour from being saved.
+     *
+     * @param {object} values - key: new value
+     * @param {string[]} [resetKeys] - keys to put back to their default
+     */
+    _saveAll(values, resetKeys = []) {
+        const batch = this.getSettings();
+        batch.delay();
+        for (const key of resetKeys)
+            batch.reset(key);
+        for (const [key, value] of Object.entries(values)) {
+            const type = batch.settings_schema.get_key(key).get_value_type();
+            batch.set_value(key, new GLib.Variant(type.dup_string(), value));
         }
-        settings.apply();
+        batch.apply();
     }
 
     _presetButton(settings, preset) {
@@ -1991,20 +2004,8 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
             box.append(new Gtk.Label({label: preset.name}));
             const button = new Gtk.Button({child: box, tooltip_text: preset.description});
             button.connect('clicked', () => {
-                const v = {};
-                for (const key of LOCK_KEYS)
-                    v[key] = key in preset.values ? preset.values[key] : settings.get_value(key).deepUnpack();
-                settings.delay();
-                settings.set_boolean('lockscreen-custom', true);
-                for (const [key, value] of Object.entries(v)) {
-                    if (typeof value === 'boolean')
-                        settings.set_boolean(key, value);
-                    else if (typeof value === 'number')
-                        settings.set_int(key, value);
-                    else
-                        settings.set_string(key, value);
-                }
-                settings.apply();
+                // Keys the quick look does not list keep their current value.
+                this._saveAll({'lockscreen-custom': true, ...preset.values});
             });
             flow.append(button);
         }
@@ -2172,10 +2173,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
                 return;
             }
             disarm();
-            settings.delay();
-            for (const key of settings.settings_schema.list_keys())
-                settings.reset(key);
-            settings.apply();
+            this._saveAll({}, settings.settings_schema.list_keys());
         });
         resetBtn.connect('destroy', disarm);
         resetRow.add_suffix(resetBtn);
@@ -2257,9 +2255,12 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         };
         load();
         button.connect('notify::rgba', () => {
-            const value = button.get_rgba().to_string();
-            if (value !== settings.get_string(key))
-                settings.set_string(key, value);
+            // Only save a real change, not the same colour written another way
+            // ("#ffffff" and "rgb(255,255,255)").
+            const saved = new Gdk.RGBA();
+            if (saved.parse(settings.get_string(key)) && saved.equal(button.get_rgba()))
+                return;
+            settings.set_string(key, button.get_rgba().to_string());
         });
         this._watch(settings, `changed::${key}`, load);
         row.add_suffix(button);
@@ -2273,7 +2274,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         scale.set_draw_value(true);
         scale.set_value_pos(Gtk.PositionType.RIGHT);
         scale.set_digits(0);
-        scale.set_hexpand(true);
+        // Same width on every row, so all the sliders line up.
         scale.set_size_request(240, -1);
         scale.set_valign(Gtk.Align.CENTER);
         scale.set_format_value_func((_s, v) => `${Math.round(v)}${unit}`);
