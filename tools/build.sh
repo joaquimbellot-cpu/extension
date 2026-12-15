@@ -17,10 +17,20 @@ DELIM="EOF_FROSTED_TOP_BAR_FILE"
 FILES=(
   extension.js
   lockscreen.js
+  widgets.js
   prefs.js
   stylesheet.css
   metadata.json
   schemas/org.gnome.shell.extensions.frosted-top-bar.gschema.xml
+)
+# The rounded font for the bar (SIL Open Font License, see fonts/OFL.txt).
+# Installed for the user only, in ~/.local/share/fonts/frosted-top-bar.
+FONTS_DIR="$ROOT/fonts"
+FONTS=(
+  Nunito-Regular.ttf
+  Nunito-SemiBold.ttf
+  Nunito-Bold.ttf
+  OFL.txt
 )
 
 # ---- Checks -----------------------------------------------------------
@@ -39,10 +49,13 @@ grep -q '"shell-version": \[' "$SRC/metadata.json" || {
   echo 'metadata.json must keep "shell-version": [ on one line (the installer edits it)' >&2
   exit 1
 }
+for f in "${FONTS[@]}"; do
+  [ -f "$FONTS_DIR/$f" ] || { echo "Missing $FONTS_DIR/$f" >&2; exit 1; }
+done
 glib-compile-schemas --strict --dry-run "$SRC/schemas"
 if command -v node >/dev/null; then
   tmp="$(mktemp -d)"
-  for f in extension.js lockscreen.js prefs.js; do
+  for f in extension.js lockscreen.js widgets.js prefs.js; do
     cp "$SRC/$f" "$tmp/${f%.js}.mjs"
     node --check "$tmp/${f%.js}.mjs"
   done
@@ -96,6 +109,15 @@ HEADER
     printf '%s\n\n' "$DELIM"
   done
 
+  # Fonts, as base64 text (they are not text files).
+  printf '%s\n' 'FONT_DIR="$HOME/.local/share/fonts/frosted-top-bar"' 'mkdir -p "$FONT_DIR"'
+  for f in "${FONTS[@]}"; do
+    printf 'base64 -d > "$FONT_DIR/%s" <<'"'"'%s'"'"'\n' "$f" "$DELIM"
+    base64 -w 76 "$FONTS_DIR/$f"
+    printf '%s\n\n' "$DELIM"
+  done
+  printf '%s\n' 'fc-cache -f "$FONT_DIR" >/dev/null 2>&1 || true' 'echo "Rounded font (Nunito) installed."' ''
+
   cat <<FOOTER
 case " $SHELL_VERSIONS " in
   *" \$MAJOR "*) ;;
@@ -109,22 +131,29 @@ esac
 glib-compile-schemas "\$DIR/schemas"
 echo "Files written to \$DIR"
 
-# Version 4 changed the default to a full-width bar that fills the whole top
-# of the screen. Version 5 made the built-in blur the default, dropped the
-# line under the bar and set the height to 32 px (no half-pixel seam with
-# 125% or 150% screen scaling). Coming from an older version, switch once.
 reset_keys() {
   for KEY in "\$@"; do
     gsettings --schemadir "\$DIR/schemas" reset org.gnome.shell.extensions.frosted-top-bar "\$KEY" 2>/dev/null || true
   done
 }
-if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 4 ]; then
-  reset_keys floating shadow
-  echo "The bar now fills the whole top of the screen (no floating gap)."
+# Version 6 is the bar picked in the prototype: a floating plum pill on a
+# black strip that turns solid when a window fills the screen, 28 px, rounded
+# letters, RAM ring, internet speed, coffee cup and workspace numbers, and
+# the day and time in the middle. Coming from an older version, switch once.
+if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 6 ]; then
+  reset_keys tint-color transparency border-width border-color floating gap-top gap-sides gap-bottom \\
+    corner-radius round-top round-bottom bar-height bar-padding text-weight shadow gradient blur-mode \\
+    clock-position
+  echo "Switched to your new bar: a plum pill on a black strip."
 fi
-if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 5 ]; then
-  reset_keys blur-mode bar-height border-width
-  echo "The bar now uses its own blur, with no line under it."
+if [ "\$OLD_VERSION" -lt 6 ]; then
+  # "Wed 10:29", or "Wed 2:05 PM" if your clock uses 12 hours.
+  if [ "\$(gsettings get org.gnome.desktop.interface clock-format 2>/dev/null)" = "'12h'" ]; then
+    CLOCK_NEW='%a %-l:%M %p'
+  else
+    CLOCK_NEW='%a %H:%M'
+  fi
+  gsettings --schemadir "\$DIR/schemas" set org.gnome.shell.extensions.frosted-top-bar clock-format "\$CLOCK_NEW" 2>/dev/null || true
 fi
 
 # 4. Turn it on

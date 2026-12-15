@@ -6,14 +6,14 @@
     <!-- ===== Glass ===== -->
 
     <key name="tint-color" type="s">
-      <default>'#1a1b26'</default>
+      <default>'#3d1336'</default>
       <summary>Tint colour</summary>
       <description>Colour of the glass tint, as #rrggbb or rgb(r,g,b).</description>
     </key>
 
     <key name="transparency" type="i">
       <range min="0" max="100"/>
-      <default>40</default>
+      <default>15</default>
       <summary>Transparency (percent)</summary>
       <description>0 is a solid bar, 100 is fully see-through.</description>
     </key>
@@ -65,12 +65,12 @@
 
     <key name="border-width" type="i">
       <range min="0" max="5"/>
-      <default>0</default>
+      <default>1</default>
       <summary>Border thickness in pixels (0 = no border)</summary>
     </key>
 
     <key name="border-color" type="s">
-      <default>'rgba(255,255,255,0.12)'</default>
+      <default>'rgba(255,255,255,0.16)'</default>
       <summary>Border colour</summary>
     </key>
 
@@ -94,7 +94,7 @@
     <!-- ===== Shape and size ===== -->
 
     <key name="floating" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Floating bar</summary>
       <description>Detach the bar from the screen edges with small gaps.</description>
     </key>
@@ -107,13 +107,13 @@
 
     <key name="gap-sides" type="i">
       <range min="0" max="300"/>
-      <default>8</default>
+      <default>6</default>
       <summary>Gap at the left and right in pixels (floating only)</summary>
     </key>
 
     <key name="gap-bottom" type="i">
       <range min="0" max="40"/>
-      <default>0</default>
+      <default>6</default>
       <summary>Gap below the bar in pixels (floating only)</summary>
       <description>Extra space between the bar and your windows.</description>
     </key>
@@ -122,6 +122,23 @@
       <range min="0" max="40"/>
       <default>14</default>
       <summary>Corner roundness in pixels</summary>
+    </key>
+
+    <key name="backdrop" type="b">
+      <default>true</default>
+      <summary>Fill the space around a floating bar</summary>
+      <description>Paint the gaps around a floating bar (and behind it) in one colour, instead of showing the wallpaper there.</description>
+    </key>
+
+    <key name="backdrop-color" type="s">
+      <default>'#000000'</default>
+      <summary>Colour of the space around a floating bar</summary>
+    </key>
+
+    <key name="smart-solid" type="b">
+      <default>true</default>
+      <summary>Turn solid when a window touches the bar</summary>
+      <description>While a window is maximised or snapped against the top of the screen, the bar becomes a solid, full-width strip without gaps, so the window gets the space.</description>
     </key>
 
     <key name="round-top" type="b">
@@ -136,13 +153,13 @@
 
     <key name="bar-height" type="i">
       <range min="20" max="64"/>
-      <default>32</default>
+      <default>28</default>
       <summary>Bar height in pixels</summary>
     </key>
 
     <key name="bar-padding" type="i">
       <range min="0" max="40"/>
-      <default>8</default>
+      <default>4</default>
       <summary>Space inside the bar at the left and right ends, in pixels</summary>
     </key>
 
@@ -184,6 +201,51 @@
       <summary>Where the clock sits on the bar</summary>
     </key>
 
+    <key name="workspace-numbers" type="b">
+      <default>true</default>
+      <summary>Workspace numbers</summary>
+      <description>Show numbered workspaces in place of the Activities button. Click a number to go there; click the one you are on to open Activities.</description>
+    </key>
+
+    <!-- ===== Things on the bar ===== -->
+
+    <key name="show-ram" type="b">
+      <default>true</default>
+      <summary>Show RAM use</summary>
+      <description>How full the memory is. Click it for a menu with more details about the computer.</description>
+    </key>
+
+    <key name="ram-style" type="s">
+      <choices>
+        <choice value="ring"/>
+        <choice value="text"/>
+      </choices>
+      <default>'ring'</default>
+      <summary>How RAM use is shown</summary>
+      <description>ring: a small ring and the percentage. text: "RAM 62%".</description>
+    </key>
+
+    <key name="show-net" type="b">
+      <default>true</default>
+      <summary>Show internet speed</summary>
+    </key>
+
+    <key name="net-style" type="s">
+      <choices>
+        <choice value="both"/>
+        <choice value="down"/>
+      </choices>
+      <default>'both'</default>
+      <summary>Which internet speeds are shown</summary>
+      <description>both: download and upload. down: download only.</description>
+    </key>
+
+    <key name="show-keep-awake" type="b">
+      <default>true</default>
+      <summary>Show the coffee cup (keep awake)</summary>
+      <description>Click the cup to stop the screen from dimming, locking or going to sleep. Click again to stop.</description>
+    </key>
+
     <!-- ===== Text and icons ===== -->
 
     <key name="text-color-mode" type="s">
@@ -203,6 +265,12 @@
       <summary>Custom text and icon colour</summary>
     </key>
 
+    <key name="bar-font" type="s">
+      <default>'Nunito'</default>
+      <summary>Font for the whole bar</summary>
+      <description>A font family name. Leave empty to keep the system font. Nunito (a rounded font) is installed by the installer.</description>
+    </key>
+
     <key name="text-size" type="i">
       <range min="70" max="150"/>
       <default>100</default>
@@ -217,7 +285,7 @@
         <choice value="semibold"/>
         <choice value="bold"/>
       </choices>
-      <default>'default'</default>
+      <default>'semibold'</default>
       <summary>Text weight</summary>
     </key>
 

@@ -1,6 +1,6 @@
 // Settings window for Frosted Top Bar (GNOME 45+).
 //
-// Five tabs: Look, Layout, Text & clock, Lock screen, Help.
+// Six tabs: Look, Layout, Widgets, Text & clock, Lock screen, Help.
 // Every control writes straight to GSettings, and the extension restyles the
 // bar (and the next lock screen) right away, so there is no "Save" button.
 
@@ -27,25 +27,38 @@ const LOOK_KEYS = [
     'blur-strength', 'border-width', 'border-color', 'shadow', 'shadow-size',
     'shadow-opacity', 'floating', 'gap-top', 'gap-sides', 'gap-bottom',
     'corner-radius', 'round-top', 'round-bottom', 'bar-height', 'bar-padding',
-    'text-color-mode', 'text-color', 'button-shape',
+    'text-color-mode', 'text-color', 'button-shape', 'backdrop',
 ];
+
+// The look before version 6 (a full-width midnight bar), which the older
+// themes start from.
+const CLASSIC = {
+    'tint-color': '#1a1b26', 'transparency': 40, 'border-width': 0,
+    'border-color': 'rgba(255,255,255,0.12)', 'floating': false, 'gap-sides': 8,
+    'gap-bottom': 0, 'bar-height': 32, 'bar-padding': 8, 'backdrop': false,
+};
 
 const PRESETS = [
     {
-        name: 'Midnight glass',
-        description: 'The default: dark frosted glass across the whole top of the screen',
+        name: 'Plum pill',
+        description: 'The default: a plum pill on a black strip, solid when a window fills the screen',
         values: {},
     },
     {
+        name: 'Midnight glass',
+        description: 'Dark frosted glass across the whole top of the screen',
+        values: {...CLASSIC},
+    },
+    {
         name: 'Floating glass',
-        description: 'Dark frosted glass floating below the screen edge, with rounded corners',
-        values: {'floating': true, 'shadow': true, 'border-width': 1, 'bar-height': 34},
+        description: 'Dark frosted glass floating below the screen edge, with the wallpaper around it',
+        values: {...CLASSIC, 'floating': true, 'shadow': true, 'border-width': 1, 'bar-height': 34},
     },
     {
         name: 'Frosted white',
         description: 'Bright frosted glass with dark text',
         values: {
-            'tint-color': '#f4f4f7', 'transparency': 28,
+            ...CLASSIC, 'tint-color': '#f4f4f7', 'transparency': 28,
             'border-color': 'rgba(255,255,255,0.55)', 'text-color-mode': 'dark',
         },
     },
@@ -53,7 +66,7 @@ const PRESETS = [
         name: 'Crystal clear',
         description: 'Almost invisible glass with a thin outline',
         values: {
-            'tint-color': '#ffffff', 'transparency': 90, 'blur-strength': 45,
+            ...CLASSIC, 'tint-color': '#ffffff', 'transparency': 90, 'blur-strength': 45,
             'border-color': 'rgba(255,255,255,0.35)', 'shadow': false,
             'text-color-mode': 'light',
         },
@@ -62,7 +75,7 @@ const PRESETS = [
         name: 'Ocean',
         description: 'Deep blue fading into teal',
         values: {
-            'tint-color': '#0f2b5b', 'gradient': true, 'gradient-color': '#0f7c7c',
+            ...CLASSIC, 'tint-color': '#0f2b5b', 'gradient': true, 'gradient-color': '#0f7c7c',
             'transparency': 22, 'border-color': 'rgba(120,220,255,0.25)',
         },
     },
@@ -70,7 +83,7 @@ const PRESETS = [
         name: 'Sunset',
         description: 'Plum fading into warm orange',
         values: {
-            'tint-color': '#6b1d5c', 'gradient': true, 'gradient-color': '#d9622b',
+            ...CLASSIC, 'tint-color': '#6b1d5c', 'gradient': true, 'gradient-color': '#d9622b',
             'transparency': 18, 'border-color': 'rgba(255,200,150,0.25)',
             'text-color-mode': 'light',
         },
@@ -79,7 +92,7 @@ const PRESETS = [
         name: 'Mint',
         description: 'Soft pastel green with dark text',
         values: {
-            'tint-color': '#cdeee0', 'transparency': 20,
+            ...CLASSIC, 'tint-color': '#cdeee0', 'transparency': 20,
             'border-color': 'rgba(255,255,255,0.5)', 'text-color-mode': 'dark',
         },
     },
@@ -87,15 +100,15 @@ const PRESETS = [
         name: 'Floating island',
         description: 'A shorter, pill-shaped bar floating in the middle',
         values: {
-            'floating': true, 'shadow': true, 'border-width': 1, 'gap-top': 8, 'gap-sides': 140, 'corner-radius': 40, 'bar-height': 36,
-            'bar-padding': 14, 'shadow-size': 18, 'shadow-opacity': 45,
+            ...CLASSIC, 'floating': true, 'shadow': true, 'border-width': 1, 'gap-top': 8, 'gap-sides': 140,
+            'corner-radius': 40, 'bar-height': 36, 'bar-padding': 14, 'shadow-size': 18, 'shadow-opacity': 45,
         },
     },
     {
         name: 'Classic solid',
         description: 'Solid black, full width, square: like normal Ubuntu',
         values: {
-            'tint-color': '#000000', 'transparency': 0, 'blur-strength': 0,
+            ...CLASSIC, 'tint-color': '#000000', 'transparency': 0, 'blur-strength': 0,
             'floating': false, 'corner-radius': 0, 'border-width': 0,
             'shadow': false, 'bar-height': 32, 'bar-padding': 0,
         },
@@ -380,6 +393,18 @@ function drawPreset(cr, w, h, v) {
     const tint = parseRgba(v['tint-color']);
     const tint2 = parseRgba(v['gradient-color']);
 
+    // The strip behind a floating bar.
+    if (floating && v['backdrop']) {
+        const b = parseRgba(v['backdrop-color'] ?? '#000000');
+        cr.save();
+        roundedRect(cr, 0, 0, w, h, 8);
+        cr.clip();
+        cr.rectangle(0, 0, w, top + barH + Math.max(2, v['gap-bottom'] * k));
+        cr.setSourceRGBA(b.red, b.green, b.blue, 1);
+        cr.fill();
+        cr.restore();
+    }
+
     roundedRect(cr, side, top, barW, barH, r);
     if (v['gradient']) {
         const g = new Cairo.LinearGradient(side, 0, side + barW, 0);
@@ -445,6 +470,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
 
         window.add(this._lookPage(settings));
         window.add(this._layoutPage(settings));
+        window.add(this._widgetsPage(settings));
         window.add(this._textPage(settings));
         window.add(this._lockPage(settings));
         window.add(this._helpPage(settings));
@@ -546,6 +572,11 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         this._saveAll(this._presetValues(settings, preset));
     }
 
+    _presetPicture(settings, preset) {
+        // Only for the little picture: the strip colour is not part of a theme.
+        return {...this._presetValues(settings, preset), 'backdrop-color': settings.get_string('backdrop-color')};
+    }
+
     /**
      * Save several settings in one go, so the bar restyles once.
      *
@@ -570,7 +601,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
     }
 
     _presetButton(settings, preset) {
-        const v = this._presetValues(settings, preset);
+        const v = this._presetPicture(settings, preset);
         const area = new Gtk.DrawingArea({content_width: 124, content_height: 44});
         area.set_draw_func((_a, cr, w, h) => {
             drawPreset(cr, w, h, v);
@@ -613,7 +644,28 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
             this._scaleRow(settings, 'gap-bottom', 'Gap below', 'Extra space between the bar and your windows', 0, 40, ' px'),
         ];
         gaps.forEach(r => floatGroup.add(r));
-        this._sensitiveWhen(settings, gaps, 'floating', s => s.get_boolean('floating'));
+        const backdrop = this._switchRow(settings, 'backdrop', 'Black around the bar',
+            'Fill the gaps around the floating bar with a colour, instead of the wallpaper');
+        const backdropColor = this._colorRow(settings, 'backdrop-color', 'Colour around the bar',
+            'Black by default', false);
+        floatGroup.add(backdrop);
+        floatGroup.add(backdropColor);
+        this._sensitiveWhen(settings, [...gaps, backdrop], 'floating', s => s.get_boolean('floating'));
+        const syncBackdrop = () => {
+            backdropColor.sensitive = settings.get_boolean('floating') && settings.get_boolean('backdrop');
+        };
+        syncBackdrop();
+        this._watch(settings, 'changed::floating', syncBackdrop);
+        this._watch(settings, 'changed::backdrop', syncBackdrop);
+
+        // ---- When a window fills the screen ----
+        const solidGroup = new Adw.PreferencesGroup({
+            title: 'When a window fills the screen',
+            description: 'For example a maximised window, or one snapped to the top of the screen.',
+        });
+        page.add(solidGroup);
+        solidGroup.add(this._switchRow(settings, 'smart-solid', 'Turn solid and close the gaps',
+            'The bar becomes a solid strip along the top, so the window gets all the space'));
 
         // ---- Shape and size ----
         const shape = new Adw.PreferencesGroup({
@@ -643,8 +695,10 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
             'Show a soft highlight when the mouse is over an item'));
         items.add(this._comboRow(settings, 'button-shape', 'Highlight shape', '',
             ['pill', 'rounded', 'square'], ['Pill', 'Rounded', 'Square']));
-        items.add(this._switchRow(settings, 'hide-activities', 'Hide the Activities button',
-            'You can still open Activities with the Super key'));
+        const hideActivities = this._switchRow(settings, 'hide-activities', 'Hide the Activities button',
+            'You can still open Activities with the Super key');
+        items.add(hideActivities);
+        this._sensitiveWhen(settings, [hideActivities], 'workspace-numbers', s => !s.get_boolean('workspace-numbers'));
         items.add(this._comboRow(settings, 'clock-position', 'Clock position', 'Where the clock sits',
             ['left', 'center', 'right'], ['Left', 'Centre', 'Right']));
 
@@ -652,7 +706,53 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
     }
 
     // ======================================================================
-    // Tab 3: Text & clock
+    // Tab 3: Widgets
+    // ======================================================================
+
+    _widgetsPage(settings) {
+        const page = new Adw.PreferencesPage({
+            title: 'Widgets',
+            icon_name: 'view-app-grid-symbolic',
+        });
+
+        const stats = new Adw.PreferencesGroup({
+            title: 'Computer',
+            description: 'These sit on the right of the bar. The numbers are read from your ' +
+                'own computer every two seconds and never sent anywhere.',
+        });
+        page.add(stats);
+        stats.add(this._switchRow(settings, 'show-ram', 'RAM',
+            'How full the memory is. Click it for your computer details: memory, processor, ' +
+            'disk, temperature, internet and the apps using the most memory'));
+        const ramStyle = this._comboRow(settings, 'ram-style', 'RAM looks like', '',
+            ['ring', 'text'], ['A ring and the percentage', 'The words "RAM 62%"']);
+        stats.add(ramStyle);
+        this._sensitiveWhen(settings, [ramStyle], 'show-ram', s => s.get_boolean('show-ram'));
+
+        stats.add(this._switchRow(settings, 'show-net', 'Internet speed',
+            'How fast things are downloading and uploading right now'));
+        const netStyle = this._comboRow(settings, 'net-style', 'Show', '',
+            ['both', 'down'], ['Download and upload', 'Download only']);
+        stats.add(netStyle);
+        this._sensitiveWhen(settings, [netStyle], 'show-net', s => s.get_boolean('show-net'));
+
+        const awake = new Adw.PreferencesGroup({title: 'Coffee cup'});
+        page.add(awake);
+        awake.add(this._switchRow(settings, 'show-keep-awake', 'Keep-awake cup',
+            'Click the cup to stop the screen from dimming, locking or going to sleep ' +
+            '(handy for films or long downloads). Click it again to stop. It turns off when you log out.'));
+
+        const ws = new Adw.PreferencesGroup({title: 'Workspaces'});
+        page.add(ws);
+        ws.add(this._switchRow(settings, 'workspace-numbers', 'Workspace numbers',
+            'Numbers in place of the Activities button. Click a number to go there; ' +
+            'click the one you are on to open Activities. Scroll over them to move between workspaces.'));
+
+        return page;
+    }
+
+    // ======================================================================
+    // Tab 4: Text & clock
     // ======================================================================
 
     _textPage(settings) {
@@ -664,6 +764,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         // ---- Text and icons ----
         const text = new Adw.PreferencesGroup({title: 'Text and icons'});
         page.add(text);
+        text.add(this._fontRow(settings, 'bar-font', 'Font', 'Pick a font for the bar'));
         text.add(this._comboRow(settings, 'text-color-mode', 'Text and icon colour',
             'Automatic picks dark text on light glass',
             ['auto', 'light', 'dark', 'custom'], ['Automatic', 'White', 'Dark', 'My own colour']));
@@ -682,7 +783,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         page.add(clock);
         clock.add(this._switchRow(settings, 'modern-clock', 'Modern clock',
             'Semi-bold text with even-width digits, so it does not jiggle'));
-        clock.add(this._fontRow(settings));
+        clock.add(this._fontRow(settings, 'clock-font', 'Clock font', 'Pick a font for the clock'));
         clock.add(this._scaleRow(settings, 'clock-size', 'Clock size',
             'Compared to the other text on the bar', 70, 160, '%'));
 
@@ -743,10 +844,10 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         }
     }
 
-    _fontRow(settings) {
-        const row = new Adw.ActionRow({title: 'Clock font'});
+    _fontRow(settings, key, title, dialogTitle) {
+        const row = new Adw.ActionRow({title});
         const button = new Gtk.FontDialogButton({
-            dialog: new Gtk.FontDialog({title: 'Pick a font for the clock', modal: true}),
+            dialog: new Gtk.FontDialog({title: dialogTitle, modal: true}),
             level: Gtk.FontLevel.FAMILY,
             use_font: true,
             valign: Gtk.Align.CENTER,
@@ -759,11 +860,16 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         clear.add_css_class('flat');
 
         let syncing = false;
+        const clockFont = key === 'clock-font';
         const sync = () => {
-            const family = settings.get_string('clock-font').trim();
-            row.subtitle = family ? family : 'System font';
+            const family = settings.get_string(key).trim();
+            if (family)
+                row.subtitle = family === 'Nunito' ? 'Nunito, the rounded one' : family;
+            else
+                row.subtitle = clockFont ? 'Same as the rest of the bar' : 'System font';
             clear.sensitive = family !== '';
-            let shown = family;
+            // With no font of its own, show the one that is really used.
+            let shown = family || (clockFont ? settings.get_string('bar-font').trim() : '');
             if (!shown) {
                 const iface = this._interfaceSettings();
                 shown = iface ? iface.get_string('font-name') : 'Sans';
@@ -773,15 +879,17 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
             syncing = false;
         };
         sync();
-        this._watch(settings, 'changed::clock-font', sync);
+        this._watch(settings, `changed::${key}`, sync);
+        if (clockFont)
+            this._watch(settings, 'changed::bar-font', sync);
         button.connect('notify::font-desc', () => {
             if (syncing)
                 return;
             const family = button.font_desc?.get_family() ?? '';
-            if (family && family !== settings.get_string('clock-font'))
-                settings.set_string('clock-font', family);
+            if (family && family !== settings.get_string(key))
+                settings.set_string(key, family);
         });
-        clear.connect('clicked', () => settings.set_string('clock-font', ''));
+        clear.connect('clicked', () => settings.set_string(key, ''));
 
         row.add_suffix(button);
         row.add_suffix(clear);
@@ -866,7 +974,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
     }
 
     // ======================================================================
-    // Tab 4: Lock screen
+    // Tab 5: Lock screen
     // ======================================================================
 
     _lockPage(settings) {
@@ -1037,7 +1145,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
     }
 
     // ======================================================================
-    // Tab 5: Help
+    // Tab 6: Help
     // ======================================================================
 
     _helpPage(settings) {

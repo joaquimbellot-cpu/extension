@@ -10,6 +10,11 @@
 //    style when the Activities overview closes.
 //  * The blur is either our own Shell.BlurEffect on a layer behind the bar,
 //    or left to Blur my Shell.
+//  * A black strip can fill the space around a floating bar, and the bar can
+//    turn solid and close its gaps while a window touches it (maximised or
+//    snapped to the top), so no space looks wasted.
+//  * The RAM ring with its computer details menu, the internet speed, the
+//    coffee cup (keep awake) and the workspace numbers are in widgets.js.
 //  * The lock screen look (clear or blurred wallpaper, darkness, tint) is in
 //    lockscreen.js. That part keeps running while the screen is locked
 //    ("unlock-dialog" session mode); the top bar part is switched off while
@@ -26,6 +31,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {LockScreenLook} from './lockscreen.js';
+import {CupButton, KeepAwake, NetSpeed, RamButton, SystemStats, WorkspaceNumbers} from './widgets.js';
 
 const BMS_UUID = 'blur-my-shell@aunetx';
 const BMS_PANEL_SCHEMA = 'org.gnome.shell.extensions.blur-my-shell.panel';
@@ -34,6 +40,9 @@ const BLUR_EFFECT_NAME = 'frosted-top-bar-blur';
 
 const PANEL_CLASS = 'fgb-panel';
 const TINTED_CLASS = 'fgb-tinted';
+const SOLID_CLASS = 'fgb-solid';
+const BACKDROP_CLASS = 'fgb-backdrop';
+const SOLID_CHECK_DELAY_MS = 60;
 const DARK_TEXT = '#1d1d1f';
 const UPDATE_DELAY_MS = 80;
 
@@ -85,6 +94,9 @@ export default class FrostedTopBarExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._topBarOn = false;
+        // Keep awake belongs to the whole extension, not only the top bar
+        // part, so it stays on while the screen is locked by hand.
+        this._keepAwake = new KeepAwake();
 
         this._lockScreen = new LockScreenLook(this._settings);
         this._lockScreen.enable();
@@ -102,6 +114,8 @@ export default class FrostedTopBarExtension extends Extension {
             this._disableTopBar();
         this._lockScreen?.disable();
         this._lockScreen = null;
+        this._keepAwake?.destroy();
+        this._keepAwake = null;
         this._settings = null;
     }
 
@@ -136,6 +150,11 @@ export default class FrostedTopBarExtension extends Extension {
         this._clockFormat = '';
         this._clockMoved = false;
         this._activitiesHidden = false;
+        this._solid = false;
+        this._winWatch = null;
+        this._solidCheckId = 0;
+        this._stats = null;
+        this._widgets = {};
 
         // Remember what was there before, so disable() can put it back exactly.
         const dateMenu = Main.panel.statusArea?.dateMenu ?? null;
@@ -184,6 +203,8 @@ export default class FrostedTopBarExtension extends Extension {
         Main.extensionManager.disconnect(this._extStateId);
         this._unwatchBlurMyShell();
 
+        this._stopWindowWatch();
+        this._destroyWidgets();
         this._removeBlur();
         this._setCustomClock('');
         this._placeClock('center');
@@ -193,7 +214,9 @@ export default class FrostedTopBarExtension extends Extension {
         if (this._panel) {
             this._panel.remove_style_class_name(PANEL_CLASS);
             this._panel.remove_style_class_name(TINTED_CLASS);
+            this._panel.remove_style_class_name(SOLID_CLASS);
         }
+        Main.layoutManager.panelBox.remove_style_class_name(BACKDROP_CLASS);
 
         this._panel = null;
         this._dateMenu = null;
@@ -394,6 +417,16 @@ export default class FrostedTopBarExtension extends Extension {
         // The bar itself: shape always, glass while tinted.
         rule([P], o.bar);
         rule([T], o.glass);
+        // Solid while a window touches the bar: no gaps, no rounding, no see-through.
+        rule([`${P}.${SOLID_CLASS}`], o.solidBar);
+        rule([`${T}.${SOLID_CLASS}`], o.solidGlass);
+        // The strip behind a floating bar.
+        rule([`#panelBox.${BACKDROP_CLASS}`], [`background-color: ${o.backdropColor};`]);
+
+        // One font for everything on the bar (and its details menu).
+        if (o.barFont) {
+            rule([P, `${P} .panel-button`, '.fgb-details'], [`font-family: "${o.barFont}";`]);
+        }
 
         // Every item on the bar (also icons added by other extensions).
         rule([`${P} .panel-button`], [
@@ -434,6 +467,27 @@ export default class FrostedTopBarExtension extends Extension {
             highlight(T, [0, 0, 0]);
 
         // Text and icon colour (only while the glass is showing).
+        // Workspace numbers: the one you are on is brighter, with a soft pill.
+        // (St has no :not(), so the dimmer colour of the others is set here.)
+        const wsRules = (pre, ink) => {
+            rule([`${pre} .fgb-ws-number`], [`color: ${rgba(ink, ink[3] * 0.6)};`]);
+            rule([`${pre} .fgb-ws-number:hover`], [`background-color: ${rgba(ink, 0.14)};`]);
+            rule([`${pre} .fgb-ws-number.fgb-ws-active`],
+                [`color: ${rgba(ink, ink[3])};`, `background-color: ${rgba(ink, 0.22)};`]);
+        };
+        wsRules(P, [255, 255, 255, 1]);
+        if (o.textColor)
+            wsRules(T, parseColor(o.textColor, [255, 255, 255, 1]));
+
+        // Details menu in the colour of the bar, with white text. (Its rows
+        // are not clickable, which GNOME shows as grey text, so set it here.)
+        if (o.menuColor) {
+            rule(['.popup-menu-content.fgb-details'], [`background-color: ${o.menuColor};`, 'color: #ffffff;']);
+            rule(['.fgb-details .popup-inactive-menu-item', '.fgb-details .popup-inactive-menu-item:insensitive'],
+                ['color: #ffffff;']);
+            rule(['.fgb-details .fgb-d-dim'], ['color: rgba(255, 255, 255, 0.6);']);
+        }
+
         if (o.textColor) {
             rule([`${T} .panel-button`, `${T} .panel-button:hover`, `${T} .panel-button:active`,
                 `${T} .panel-button:checked`, `${T} .panel-button:focus`,
@@ -639,6 +693,8 @@ export default class FrostedTopBarExtension extends Extension {
         const strength = Math.max(0, s.get_int('blur-strength'));
         const mode = s.get_string('blur-mode');
         const showGlass = !this._inOverview || s.get_boolean('keep-in-overview');
+        const backdrop = floating && s.get_boolean('backdrop');
+        const smartSolid = s.get_boolean('smart-solid');
 
         // ---- The bar itself ----
         // This goes into the generated stylesheet, not an inline style:
@@ -684,6 +740,23 @@ export default class FrostedTopBarExtension extends Extension {
             glass.push('background-gradient-direction: none !important;');
         }
 
+        // Solid: the same bar without gaps, rounding, edge line or see-through.
+        const solidBar = [
+            `height: ${height}px;`,
+            'margin: 0;',
+            'border-radius: 0;',
+            'border: 0 solid transparent;',
+        ];
+        const solidGlass = [
+            `background-color: ${rgba(tint, 1)} !important;`,
+            'border-color: transparent !important;',
+            'box-shadow: none !important;',
+        ];
+        if (gradient) {
+            solidGlass.push(`background-gradient-start: ${rgba(tint, 1)} !important;`);
+            solidGlass.push(`background-gradient-end: ${rgba(tint2, 1)} !important;`);
+        }
+
         // ---- Text and icon colour ----
         let textColor = null;
         let darkText = false;
@@ -709,11 +782,32 @@ export default class FrostedTopBarExtension extends Extension {
         // clear overview bar keeps GNOME's white text without reloading CSS.
         this._toggleClass(TINTED_CLASS, showGlass);
 
+        // Solid while a window touches the bar (only if that is switched on).
+        this._syncWindowWatch(smartSolid);
+        const solid = smartSolid && this._solid;
+        this._toggleClass(SOLID_CLASS, solid);
+        const panelBox = Main.layoutManager.panelBox;
+        if (backdrop && showGlass)
+            panelBox.add_style_class_name(BACKDROP_CLASS);
+        else
+            panelBox.remove_style_class_name(BACKDROP_CLASS);
+
+        // The details menu takes the bar's colour, a little lighter, never see-through.
+        const avgTint = gradient ? tint.map((v, i) => (v + tint2[i]) / 2) : tint;
+        const menuColor = textColor === DARK_TEXT || luminance(avgTint) > 0.6
+            ? null // light glass: keep GNOME's own menu colours, so the text stays readable
+            : rgba(avgTint.map(v => Math.round(v + (255 - v) * 0.07)), 0.98);
+
         const buttonShape = s.get_string('button-shape');
         const weightKey = s.get_string('text-weight');
         const css = this._buildStylesheet({
             bar,
             glass,
+            solidBar,
+            solidGlass,
+            backdropColor: rgba(parseColor(s.get_string('backdrop-color'), [0, 0, 0, 1]), 1),
+            barFont: sanitizeFont(s.get_string('bar-font')),
+            menuColor,
             spacing: clamp(s.get_int('item-spacing'), 2, 24),
             buttonRadius: BUTTON_RADII[buttonShape] ?? 999,
             weight: WEIGHTS[weightKey] ?? null,
@@ -729,17 +823,196 @@ export default class FrostedTopBarExtension extends Extension {
         this._applyStylesheet(css);
 
         // ---- Items on the bar ----
-        this._setActivitiesHidden(s.get_boolean('hide-activities'));
+        const wsNumbers = s.get_boolean('workspace-numbers');
+        this._setActivitiesHidden(s.get_boolean('hide-activities') || wsNumbers);
         this._placeClock(s.get_string('clock-position'));
         this._setCustomClock(s.get_string('clock-format').trim());
+        this._syncWidgets();
 
         // ---- Blur: our own, or leave it to Blur my Shell, or none ----
-        const useOwnBlur = showGlass && strength > 0 &&
+        // Not needed when the bar is solid, or when black fills the space
+        // behind it (there is nothing to blur).
+        const useOwnBlur = showGlass && strength > 0 && !solid && !(backdrop && showGlass) &&
             (mode === 'own' || (mode === 'auto' && !this._blurMyShellBlursPanel()));
         if (useOwnBlur)
             this._ensureBlur(strength);
         else
             this._removeBlur();
+    }
+
+    // ---- Solid while a window touches the bar ------------------------------
+    //
+    // A window "touches" the bar when its top edge is inside the space the
+    // floating bar takes (always true for maximised and top-snapped windows).
+    // The test uses the floating size even while the bar is solid, so the
+    // bar does not flip back and forth when its gaps close.
+
+    _syncWindowWatch(on) {
+        if (on && !this._winWatch)
+            this._startWindowWatch();
+        else if (!on && this._winWatch)
+            this._stopWindowWatch();
+        else if (on)
+            this._queueSolidCheck(); // the bar's size may have changed
+    }
+
+    _startWindowWatch() {
+        const queue = () => this._queueSolidCheck();
+        this._winWatch = {windows: new Map(), signals: []};
+        const add = (obj, signal, fn) => this._winWatch.signals.push([obj, obj.connect(signal, fn)]);
+        add(global.display, 'window-created', (_d, win) => {
+            this._watchWindow(win);
+            queue();
+        });
+        add(global.workspace_manager, 'active-workspace-changed', queue);
+        add(Main.layoutManager, 'monitors-changed', queue);
+        for (const actor of global.get_window_actors())
+            this._watchWindow(actor.meta_window);
+        this._solid = this._windowTouchesBar();
+    }
+
+    _stopWindowWatch() {
+        if (this._solidCheckId) {
+            GLib.source_remove(this._solidCheckId);
+            this._solidCheckId = 0;
+        }
+        if (!this._winWatch)
+            return;
+        for (const [obj, id] of this._winWatch.signals)
+            obj.disconnect(id);
+        for (const [win, ids] of this._winWatch.windows) {
+            for (const id of ids)
+                win.disconnect(id);
+        }
+        this._winWatch = null;
+        this._solid = false;
+    }
+
+    _watchWindow(win) {
+        if (!win || !this._winWatch || this._winWatch.windows.has(win))
+            return;
+        const queue = () => this._queueSolidCheck();
+        const ids = [
+            win.connect('position-changed', queue),
+            win.connect('size-changed', queue),
+            win.connect('workspace-changed', queue),
+            win.connect('notify::minimized', queue),
+            win.connect('notify::fullscreen', queue),
+            win.connect('unmanaged', () => {
+                const list = this._winWatch?.windows.get(win);
+                if (list) {
+                    for (const id of list)
+                        win.disconnect(id);
+                    this._winWatch.windows.delete(win);
+                }
+                queue();
+            }),
+        ];
+        this._winWatch.windows.set(win, ids);
+    }
+
+    _queueSolidCheck() {
+        if (this._solidCheckId || !this._winWatch)
+            return;
+        this._solidCheckId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SOLID_CHECK_DELAY_MS, () => {
+            this._solidCheckId = 0;
+            if (!this._winWatch)
+                return GLib.SOURCE_REMOVE;
+            const solid = this._windowTouchesBar();
+            if (solid !== this._solid) {
+                this._solid = solid;
+                this._update();
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _windowTouchesBar() {
+        const s = this._settings;
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!s || !monitor)
+            return false;
+        const scale = this._themeContext?.scale_factor ?? 1;
+        const height = Math.max(20, s.get_int('bar-height'));
+        const floating = s.get_boolean('floating');
+        const barSpace = floating
+            ? s.get_int('gap-top') + height + s.get_int('gap-bottom')
+            : height;
+        const limit = monitor.y + (barSpace + 4) * scale;
+        const primary = Main.layoutManager.primaryIndex;
+        const types = [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG];
+        const workspace = global.workspace_manager.get_active_workspace();
+        for (const win of workspace.list_windows()) {
+            if (!types.includes(win.get_window_type()) || !win.showing_on_its_workspace())
+                continue;
+            if (win.get_monitor() !== primary || win.is_skip_taskbar())
+                continue;
+            // The desktop icons window (Ubuntu's "Desktop Icons NG") is not a real window.
+            if ((win.get_title() ?? '').startsWith('@!'))
+                continue;
+            const r = win.get_frame_rect();
+            if (r.y < limit && r.y + r.height > limit && r.x < monitor.x + monitor.width && r.x + r.width > monitor.x)
+                return true;
+        }
+        return false;
+    }
+
+    // ---- Widgets: RAM, internet speed, coffee cup, workspace numbers --------
+
+    _syncWidgets() {
+        const s = this._settings;
+        const want = {
+            ram: s.get_boolean('show-ram'),
+            net: s.get_boolean('show-net'),
+            cup: s.get_boolean('show-keep-awake'),
+            ws: s.get_boolean('workspace-numbers'),
+        };
+        if ((want.ram || want.net) && !this._stats)
+            this._stats = new SystemStats();
+
+        // Right side, in this order, before everything else there:
+        // RAM, internet speed, coffee cup.
+        const make = {
+            ram: () => new RamButton(this._stats, this._keepAwake),
+            net: () => new NetSpeed(this._stats),
+            cup: () => new CupButton(this._keepAwake),
+            ws: () => new WorkspaceNumbers(),
+        };
+        for (const key of ['ram', 'net', 'cup', 'ws']) {
+            if (want[key] && !this._widgets[key]) {
+                const widget = make[key]();
+                this._widgets[key] = widget;
+                widget.connect('destroy', () => {
+                    if (this._widgets[key] === widget)
+                        delete this._widgets[key];
+                });
+                if (key === 'ws') {
+                    Main.panel.addToStatusArea(`frosted-top-bar-${key}`, widget, 0, 'left');
+                } else {
+                    const order = ['ram', 'net', 'cup'];
+                    const before = order.slice(0, order.indexOf(key)).filter(k => this._widgets[k]).length;
+                    Main.panel.addToStatusArea(`frosted-top-bar-${key}`, widget, before, 'right');
+                }
+            } else if (!want[key] && this._widgets[key]) {
+                this._widgets[key].destroy();
+                delete this._widgets[key];
+            }
+        }
+        this._widgets.ram?.setStyle(s.get_string('ram-style'));
+        this._widgets.net?.setStyle(s.get_string('net-style'));
+
+        if (!want.ram && !want.net && this._stats) {
+            this._stats.destroy();
+            this._stats = null;
+        }
+    }
+
+    _destroyWidgets() {
+        for (const key of Object.keys(this._widgets ?? {}))
+            this._widgets[key]?.destroy();
+        this._widgets = {};
+        this._stats?.destroy();
+        this._stats = null;
     }
 
     _toggleClass(name, on) {

@@ -13,3 +13,92 @@
 #panel.fgb-panel .panel-button {
   transition-duration: 150ms;
 }
+
+/* ---- Things on the bar (widgets.js) ---- */
+
+#panel.fgb-panel .fgb-stat {
+  spacing: 5px;
+}
+
+#panel.fgb-panel .fgb-value {
+  font-feature-settings: "tnum";
+}
+
+#panel.fgb-panel .fgb-ring {
+  width: 15px;
+  height: 15px;
+}
+
+#panel.fgb-panel .fgb-ram-value {
+  min-width: 2.1em;
+}
+
+#panel.fgb-panel .fgb-arrow {
+  width: 9px;
+  height: 13px;
+}
+
+#panel.fgb-panel .fgb-arrow-up {
+  margin-left: 3px;
+}
+
+#panel.fgb-panel .fgb-net-value {
+  min-width: 3.9em;
+}
+
+#panel.fgb-panel .fgb-cup {
+  width: 20px;
+  height: 20px;
+}
+
+#panel.fgb-panel .fgb-ws {
+  spacing: 2px;
+}
+
+#panel.fgb-panel .fgb-ws-number {
+  min-width: 18px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 7px;
+  font-feature-settings: "tnum";
+  transition-duration: 150ms;
+}
+
+/* ---- Computer details menu ---- */
+
+.fgb-details {
+  min-width: 340px;
+}
+
+.fgb-details .fgb-d-title {
+  font-weight: 700;
+}
+
+.fgb-details .fgb-d-dim {
+  font-size: 90%;
+}
+
+.fgb-details .fgb-d-row,
+.fgb-details .fgb-d-app {
+  spacing: 12px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.fgb-details .fgb-d-name {
+  min-width: 78px;
+}
+
+.fgb-details .fgb-d-meter {
+  width: 96px;
+  height: 6px;
+}
+
+.fgb-details .fgb-d-value {
+  font-feature-settings: "tnum";
+  margin-left: 16px;
+}
+
+.fgb-details .fgb-d-text {
+  font-feature-settings: "tnum";
+}
