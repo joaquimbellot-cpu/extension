@@ -33,8 +33,13 @@ const LOOK_KEYS = [
 const PRESETS = [
     {
         name: 'Midnight glass',
-        description: 'The default: dark frosted glass, floating, rounded',
+        description: 'The default: dark frosted glass across the whole top of the screen',
         values: {},
+    },
+    {
+        name: 'Floating glass',
+        description: 'Dark frosted glass floating below the screen edge, with rounded corners',
+        values: {'floating': true, 'shadow': true},
     },
     {
         name: 'Frosted white',
@@ -82,7 +87,7 @@ const PRESETS = [
         name: 'Floating island',
         description: 'A shorter, pill-shaped bar floating in the middle',
         values: {
-            'gap-top': 8, 'gap-sides': 140, 'corner-radius': 40, 'bar-height': 36,
+            'floating': true, 'shadow': true, 'gap-top': 8, 'gap-sides': 140, 'corner-radius': 40, 'bar-height': 36,
             'bar-padding': 14, 'shadow-size': 18, 'shadow-opacity': 45,
         },
     },
@@ -370,7 +375,7 @@ function drawPreset(cr, w, h, v) {
     const side = floating ? Math.min(w * 0.3, Math.max(2, v['gap-sides'] * k * 0.5)) : 0;
     const barH = v['bar-height'] * k;
     const barW = w - 2 * side;
-    const r = Math.min(v['corner-radius'] * k, barH / 2);
+    const r = floating ? Math.min(v['corner-radius'] * k, barH / 2) : 0;
     const alpha = 1 - v['transparency'] / 100;
     const tint = parseRgba(v['tint-color']);
     const tint2 = parseRgba(v['gradient-color']);
@@ -520,7 +525,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         edge.add(borderColor);
         this._sensitiveWhen(settings, [borderColor], 'border-width', s => s.get_int('border-width') > 0);
 
-        edge.add(this._switchRow(settings, 'shadow', 'Shadow', 'A soft shadow under the bar'));
+        edge.add(this._switchRow(settings, 'shadow', 'Shadow', 'A soft shadow under the bar (floating bar only)'));
         const shadowSize = this._scaleRow(settings, 'shadow-size', 'Shadow size', 'How far the shadow spreads', 0, 40, ' px');
         const shadowOpacity = this._scaleRow(settings, 'shadow-opacity', 'Shadow darkness', '', 0, 100, '%');
         edge.add(shadowSize);
@@ -598,11 +603,18 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         this._sensitiveWhen(settings, gaps, 'floating', s => s.get_boolean('floating'));
 
         // ---- Shape and size ----
-        const shape = new Adw.PreferencesGroup({title: 'Shape and size'});
+        const shape = new Adw.PreferencesGroup({
+            title: 'Shape and size',
+            description: 'Rounded corners are for the floating bar. A full-width bar is always square.',
+        });
         page.add(shape);
-        shape.add(this._scaleRow(settings, 'corner-radius', 'Roundness', 'How round the corners are', 0, 40, ' px'));
-        shape.add(this._switchRow(settings, 'round-top', 'Round the top corners', ''));
-        shape.add(this._switchRow(settings, 'round-bottom', 'Round the bottom corners', ''));
+        const rounding = [
+            this._scaleRow(settings, 'corner-radius', 'Roundness', 'How round the corners are', 0, 40, ' px'),
+            this._switchRow(settings, 'round-top', 'Round the top corners', ''),
+            this._switchRow(settings, 'round-bottom', 'Round the bottom corners', ''),
+        ];
+        rounding.forEach(r => shape.add(r));
+        this._sensitiveWhen(settings, rounding, 'floating', s => s.get_boolean('floating'));
         shape.add(this._scaleRow(settings, 'bar-height', 'Bar height', 'How tall the bar is', 20, 64, ' px'));
         shape.add(this._scaleRow(settings, 'bar-padding', 'Inner padding',
             'Space inside the bar at its left and right ends', 0, 40, ' px'));
@@ -1055,9 +1067,10 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
             subtitle:
                 'With Blur set to "Automatic", Blur my Shell does the blurring when its "Panel" blur ' +
                 'is switched on, and this extension adds the colour and shape. For the best match, ' +
-                'open Blur my Shell > Panel and turn off "Override background". If the blur looks ' +
-                'shifted or square when the bar floats, set Blur to "Built-in blur" on the Look tab ' +
-                'and switch off "Panel" in Blur my Shell.',
+                'open Blur my Shell > Panel and turn off "Override background". Blur my Shell always ' +
+                'blurs the full-width strip at the top, so if you make the bar float, that strip ' +
+                'shows like a second bar: then set Blur to "Built-in blur" on the Look tab and ' +
+                'switch off "Panel" in Blur my Shell.',
             subtitle_lines: 0,
         }));
 

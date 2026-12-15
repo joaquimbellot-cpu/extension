@@ -43,14 +43,16 @@ Changes show up straight away, without logging out.
 The settings window has five tabs:
 
 - **Look**
-  - Quick themes: Midnight glass, Frosted white, Crystal clear, Ocean, Sunset, Mint,
-    Floating island, Classic solid. One click to try one.
+  - Quick themes: Midnight glass (the default, full width), Floating glass, Frosted white,
+    Crystal clear, Ocean, Sunset, Mint, Floating island, Classic solid. One click to try one.
   - Tint colour, transparency, and an optional two-colour gradient.
   - Blur: automatic (works with Blur my Shell), built-in, or off. Blur strength.
   - Border thickness and colour. Shadow on or off, its size and darkness.
   - Keep the glass in the Activities overview, or let it turn clear like normal GNOME.
 - **Layout**
-  - Floating on or off, with separate gaps above, at the sides and below the bar.
+  - Floating on or off (off by default: the glass fills the whole top of the screen), with
+    separate gaps above, at the sides and below the bar. Rounded corners and the shadow are
+    for the floating bar.
     Big side gaps make a short "island" bar in the middle.
   - Roundness, and whether the top and bottom corners are rounded.
   - Bar height and inner padding.
@@ -110,8 +112,9 @@ The **Blur** setting is on "Automatic" by default:
 - For the best match, open Blur my Shell's settings, go to **Panel** and turn off
   **Override background**.
 - If Blur my Shell's Panel blur is off (or Blur my Shell is off), the built-in blur is used.
-- If the blur looks shifted or square while the bar floats, choose **Built-in blur** and
-  switch off **Panel** in Blur my Shell.
+- Blur my Shell always blurs the full-width strip at the top of the screen. If you turn on
+  Floating, that strip shows around the floating bar like a second bar. To avoid it, choose
+  **Built-in blur** and switch off **Panel** in Blur my Shell.
 
 ## Undo it
 

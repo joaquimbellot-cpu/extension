@@ -75,7 +75,7 @@
     </key>
 
     <key name="shadow" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Drop shadow under the bar</summary>
     </key>
 
@@ -94,7 +94,7 @@
     <!-- ===== Shape and size ===== -->
 
     <key name="floating" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Floating bar</summary>
       <description>Detach the bar from the screen edges with small gaps.</description>
     </key>

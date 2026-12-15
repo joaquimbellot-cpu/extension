@@ -297,8 +297,9 @@ export default class FrostedTopBarExtension extends Extension {
         const s = this._settings;
         const scale = this._themeContext?.scale_factor ?? 1;
         const radius = Math.min(s.get_int('corner-radius') * scale, h / 2, w / 2);
-        const rt = Math.ceil(s.get_boolean('round-top') ? radius : 0);
-        const rb = Math.ceil(s.get_boolean('round-bottom') ? radius : 0);
+        const floating = s.get_boolean('floating');
+        const rt = Math.ceil(floating && s.get_boolean('round-top') ? radius : 0);
+        const rb = Math.ceil(floating && s.get_boolean('round-bottom') ? radius : 0);
         const r = Math.max(rt, rb);
         const W = Math.round(w), H = Math.round(h);
         const boxes = [
@@ -646,14 +647,20 @@ export default class FrostedTopBarExtension extends Extension {
         // colour, shadow) only applies while the bar has the "tinted" class,
         // which is taken off in the Activities overview (unless the user keeps
         // the glass there), so GNOME's clear overview bar shows through.
-        const tl = roundTop ? radius : 0;
-        const br = roundBottom ? radius : 0;
+        // When not floating, the bar is a plain full-width strip: square
+        // corners and only a bottom edge line, so it fills the whole top of
+        // the screen exactly where GNOME's bar (and Blur my Shell's blur) is.
+        const tl = floating && roundTop ? radius : 0;
+        const br = floating && roundBottom ? radius : 0;
         const sides = s.get_int('gap-sides');
+        const borderCss = floating
+            ? `border: ${borderWidth}px solid transparent;`
+            : `border: 0 solid transparent; border-bottom-width: ${borderWidth}px;`;
         const bar = [
-            `height: ${Math.max(16, height - 2 * borderWidth)}px;`,
+            `height: ${Math.max(16, height - (floating ? 2 : 1) * borderWidth)}px;`,
             `padding: 0 ${padding}px;`,
             `border-radius: ${tl}px ${tl}px ${br}px ${br}px;`,
-            `border: ${borderWidth}px solid transparent;`,
+            borderCss,
             // Gaps from the screen edges. St copies CSS margins onto the actor
             // on every restyle, so they must live here (not as Clutter margins).
             floating
@@ -665,7 +672,7 @@ export default class FrostedTopBarExtension extends Extension {
         const glass = [
             `background-color: ${rgba(tint, alpha)} !important;`,
             `border-color: ${borderWidth > 0 ? rgba(borderColor, borderColor[3]) : 'transparent'} !important;`,
-            shadow && shadowSize > 0 && shadowOpacity > 0
+            floating && shadow && shadowSize > 0 && shadowOpacity > 0
                 ? `box-shadow: 0 ${Math.round(shadowSize / 3)}px ${shadowSize}px 0 rgba(0, 0, 0, ${shadowOpacity.toFixed(2)}) !important;`
                 : 'box-shadow: none !important;',
         ];

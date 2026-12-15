@@ -78,7 +78,12 @@ if [ "\$MAJOR" -lt 45 ]; then
   exit 1
 fi
 UPGRADE=no
-[ -d "\$DIR" ] && UPGRADE=yes
+OLD_VERSION=0
+if [ -d "\$DIR" ]; then
+  UPGRADE=yes
+  OLD_VERSION="\$(sed -n 's/.*"version": *\([0-9]*\).*/\1/p' "\$DIR/metadata.json" 2>/dev/null | head -n1)"
+  OLD_VERSION="\${OLD_VERSION:-0}"
+fi
 
 # 2. Write the files (an older copy is replaced; your settings are kept)
 rm -rf "\$DIR"
@@ -103,6 +108,15 @@ esac
 # 3. Compile the settings schema
 glib-compile-schemas "\$DIR/schemas"
 echo "Files written to \$DIR"
+
+# Version 4 changed the default to a full-width bar that fills the whole top
+# of the screen. Coming from an older version, switch to that once.
+if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 4 ]; then
+  for KEY in floating shadow; do
+    gsettings --schemadir "\$DIR/schemas" reset org.gnome.shell.extensions.frosted-top-bar "\$KEY" 2>/dev/null || true
+  done
+  echo "The bar now fills the whole top of the screen (no floating gap)."
+fi
 
 # 4. Turn it on
 if [ "\$(gsettings get org.gnome.shell disable-user-extensions)" = "true" ]; then
