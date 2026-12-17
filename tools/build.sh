@@ -17,6 +17,7 @@ DELIM="EOF_FROSTED_TOP_BAR_FILE"
 FILES=(
   extension.js
   lockscreen.js
+  fullscreen.js
   widgets.js
   prefs.js
   stylesheet.css

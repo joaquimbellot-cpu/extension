@@ -151,6 +151,17 @@
       <summary>Round the bottom corners</summary>
     </key>
 
+    <key name="fullscreen-mode" type="s">
+      <choices>
+        <choice value="squeeze"/>
+        <choice value="overlay"/>
+        <choice value="hide"/>
+      </choices>
+      <default>'squeeze'</default>
+      <summary>Top bar with fullscreen apps</summary>
+      <description>squeeze: keep the bar and make fullscreen windows start just below it. overlay: keep the bar on top of fullscreen windows. hide: hide the bar, like normal GNOME.</description>
+    </key>
+
     <key name="bar-height" type="i">
       <range min="20" max="64"/>
       <default>28</default>

@@ -6,6 +6,6 @@
   "settings-schema": "org.gnome.shell.extensions.frosted-top-bar",
   "session-modes": ["user", "unlock-dialog"],
   "url": "https://github.com/joaquimbellot-cpu/extension",
-  "version": 6,
-  "version-name": "6.0"
+  "version": 7,
+  "version-name": "7.0"
 }

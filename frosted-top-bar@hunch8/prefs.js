@@ -699,6 +699,10 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
             'You can still open Activities with the Super key');
         items.add(hideActivities);
         this._sensitiveWhen(settings, [hideActivities], 'workspace-numbers', s => !s.get_boolean('workspace-numbers'));
+        items.add(this._comboRow(settings, 'fullscreen-mode', 'Fullscreen apps',
+            'What the bar does when an app or video goes fullscreen',
+            ['squeeze', 'overlay', 'hide'],
+            ['Keep the bar, app fits below it', 'Keep the bar on top of the app', 'Hide the bar (normal GNOME)']));
         items.add(this._comboRow(settings, 'clock-position', 'Clock position', 'Where the clock sits',
             ['left', 'center', 'right'], ['Left', 'Centre', 'Right']));
 

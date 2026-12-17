@@ -66,6 +66,9 @@ The settings window has six tabs:
   - Border thickness and colour. Shadow on or off, its size and darkness.
   - Keep the glass in the Activities overview, or let it turn clear like normal GNOME.
 - **Layout**
+  - Fullscreen apps: by default the bar stays when an app or video goes fullscreen, and the
+    app is drawn slightly shorter so it starts just below the bar. You can also keep the bar
+    on top of the app, or hide it like normal GNOME (Layout tab > Fullscreen apps).
   - Floating on or off, with separate gaps above, at the sides and below the bar. Rounded
     corners and the shadow are for the floating bar.
     Big side gaps make a short "island" bar in the middle.

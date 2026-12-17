@@ -30,6 +30,7 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {FullscreenKeeper} from './fullscreen.js';
 import {LockScreenLook} from './lockscreen.js';
 import {CupButton, KeepAwake, NetSpeed, RamButton, SystemStats, WorkspaceNumbers} from './widgets.js';
 
@@ -189,9 +190,14 @@ export default class FrostedTopBarExtension extends Extension {
 
         this._watchBlurMyShell();
         this._update();
+
+        this._fullscreen = new FullscreenKeeper(this._settings);
+        this._fullscreen.enable();
     }
 
     _disableTopBar() {
+        this._fullscreen?.disable();
+        this._fullscreen = null;
         this._topBarOn = false;
         if (this._updateId) {
             GLib.source_remove(this._updateId);
