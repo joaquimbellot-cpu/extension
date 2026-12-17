@@ -7,7 +7,9 @@ and clock from a settings window.
 Since version 8 the default is **clean glass, like a Mac**: a slim 26 px see-through
 strip across the top with Inter letters. When a window fills the screen, the bar takes
 the colour of the top of that window, so the bar and, say, Chrome's tab strip look like
-one piece (with dark text on light windows). Fullscreen apps can keep the bar, or hide it
+one piece (with dark text on light windows). Since 8.1 each item on the bar (the clock,
+the workspace numbers, the RAM ring, the internet speed and each icon) sits in its own
+small glass bubble; turn that off under Layout, "Glass around the items". Fullscreen apps can keep the bar, or hide it
 and slide it down when you push the pointer to the top, like a Mac. The plum pill from
 version 6 is still one click away under Quick themes. It also adds a few things to the
 bar:
@@ -85,6 +87,8 @@ The settings window has six tabs:
   - Roundness, and whether the top and bottom corners are rounded.
   - Bar height and inner padding.
   - Space between items, the hover highlight and its shape (pill, rounded, square).
+  - Glass around the items: a small glass bubble around each item (the default), one
+    glass island for each side and the clock, or none.
   - Hide the Activities button. Move the clock to the left, centre or right.
 - **Widgets**
   - RAM (a ring, or the words "RAM 62%"), internet speed (download and upload, or

@@ -199,7 +199,7 @@
         <choice value="bubbles"/>
         <choice value="islands"/>
       </choices>
-      <default>'plain'</default>
+      <default>'bubbles'</default>
       <summary>Glass around the items on the bar</summary>
       <description>plain: no glass around the items. bubbles: each item sits in its own small glass bubble. islands: the left side, the clock and the right side each sit in one glass bubble.</description>
     </key>

@@ -46,6 +46,7 @@ const BLUR_EFFECT_NAME = 'frosted-top-bar-blur';
 const PANEL_CLASS = 'fgb-panel';
 const TINTED_CLASS = 'fgb-tinted';
 const ISLAND_CLASS = 'fgb-island';
+const QS_CLASS = 'fgb-qs';
 const SOLID_CLASS = 'fgb-solid';
 const BACKDROP_CLASS = 'fgb-backdrop';
 const SOLID_CHECK_DELAY_MS = 60;
@@ -287,6 +288,7 @@ export default class FrostedTopBarExtension extends Extension {
         this._placeClock('center');
         this._setActivitiesHidden(false);
         this._syncIslands(false);
+        this._markSystemIcons(false);
         this._unloadStylesheet(true);
 
         if (this._panel) {
@@ -521,27 +523,43 @@ export default class FrostedTopBarExtension extends Extension {
                 [`icon-size: ${(1.091 * o.iconSize / 100).toFixed(3)}em;`]);
         }
 
-        // Glass bubbles around each item, or glass islands around each side
-        // of the bar. Light glass with a bright edge on light windows, faint
-        // white glass on dark ones. (The theme gives each item a 3 px clear
-        // border; 1 px edge + 2 px margin keeps the same size.)
+        // Glass bubbles around each item (the clock, each icon), or glass
+        // islands around each side of the bar. Like a drop of glass: lit
+        // from above (bright top edge, darker bottom edge) with a soft shadow.
+        // Bright glass on light windows, clear white glass on dark ones. (The
+        // theme gives each item a 3 px clear border; 1 px edge + 2 px margin
+        // keeps the same size.) The system icons (network, sound, battery...)
+        // share one button, so each of them gets its own bubble instead.
         const S = `${T}.${SOLID_CLASS}`;
         const bubble = (pre, dark) => {
             const glass = dark ? [
                 'background-gradient-direction: vertical;',
-                'background-gradient-start: rgba(255, 255, 255, 0.80);',
-                'background-gradient-end: rgba(255, 255, 255, 0.52);',
-                'border: 1px solid rgba(255, 255, 255, 0.90);',
-                'box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.12);',
+                'background-gradient-start: rgba(255, 255, 255, 0.96);',
+                'background-gradient-end: rgba(255, 255, 255, 0.60);',
+                'border: 1px solid rgba(0, 0, 0, 0.07);',
+                'border-top-color: rgba(255, 255, 255, 1);',
+                'border-bottom-color: rgba(0, 0, 0, 0.13);',
+                'box-shadow: 0 1px 4px 0 rgba(0, 0, 0, 0.16);',
             ] : [
                 'background-gradient-direction: vertical;',
-                'background-gradient-start: rgba(255, 255, 255, 0.20);',
-                'background-gradient-end: rgba(255, 255, 255, 0.07);',
-                'border: 1px solid rgba(255, 255, 255, 0.24);',
-                'box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.20);',
+                'background-gradient-start: rgba(255, 255, 255, 0.27);',
+                'background-gradient-end: rgba(255, 255, 255, 0.08);',
+                'border: 1px solid rgba(255, 255, 255, 0.22);',
+                'border-top-color: rgba(255, 255, 255, 0.55);',
+                'border-bottom-color: rgba(255, 255, 255, 0.10);',
+                'box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.30);',
             ];
             if (o.itemStyle === 'bubbles') {
                 rule([`${pre} .panel-button`], [...glass, 'border-radius: 999px;', 'margin: 2px 2px;']);
+                // The system icons' button: no bubble of its own...
+                rule([`${pre} .panel-button.${QS_CLASS}`], [
+                    'background-gradient-direction: none;', 'background-color: transparent;',
+                    'border: 0 solid transparent;', 'box-shadow: none;', 'margin: 2px 0;',
+                    '-natural-hpadding: 0;', '-minimum-hpadding: 0;',
+                ]);
+                // ...one around each icon in it instead.
+                rule([`${pre} .${QS_CLASS} .panel-status-indicators-box .panel-status-indicators-box`],
+                    [...glass, 'border-radius: 999px;', `padding: 0 ${Math.max(4, o.spacing - 2)}px;`, 'margin: 0 2px;']);
             } else if (o.itemStyle === 'islands') {
                 rule([`${pre} .${ISLAND_CLASS}`], [...glass, 'border-radius: 999px;', 'margin: 2px 3px;', 'padding: 0 3px;']);
                 rule([`${pre} .${ISLAND_CLASS} .panel-button`], ['border-radius: 999px;']);
@@ -967,6 +985,7 @@ export default class FrostedTopBarExtension extends Extension {
         this._setCustomClock(s.get_string('clock-format').trim());
         this._syncWidgets();
         this._syncIslands(s.get_string('item-style') === 'islands');
+        this._markSystemIcons(true);
 
         // ---- Blur: our own, or leave it to Blur my Shell, or none ----
         // Not needed when the bar is solid, or when black fills the space
@@ -1277,6 +1296,17 @@ export default class FrostedTopBarExtension extends Extension {
             else
                 box.remove_style_class_name(ISLAND_CLASS);
         }
+    }
+
+    /** A class on the system icons' button, so the stylesheet can find it. */
+    _markSystemIcons(on) {
+        const qs = Main.panel.statusArea?.quickSettings;
+        if (!qs)
+            return;
+        if (on)
+            qs.add_style_class_name(QS_CLASS);
+        else
+            qs.remove_style_class_name(QS_CLASS);
     }
 
     _toggleClass(name, on) {
