@@ -162,6 +162,11 @@ if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 8 ]; then
     button-shape bar-font text-weight solid-color
   echo "Switched to the new clean look. Your plum pill is still under Settings > Look > Quick themes."
 fi
+# Version 9 keeps the plain one-surface bar: no glass bubbles around the
+# items (8.1 had them on). Coming from 8, take them off once.
+if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 9 ]; then
+  reset_keys item-style
+fi
 if [ "\$OLD_VERSION" -lt 6 ]; then
   # "Wed 10:29", or "Wed 2:05 PM" if your clock uses 12 hours.
   if [ "\$(gsettings get org.gnome.desktop.interface clock-format 2>/dev/null)" = "'12h'" ]; then
