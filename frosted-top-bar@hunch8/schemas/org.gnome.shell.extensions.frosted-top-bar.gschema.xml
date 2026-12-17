@@ -193,6 +193,17 @@
       <summary>Space around each item in pixels</summary>
     </key>
 
+    <key name="item-style" type="s">
+      <choices>
+        <choice value="plain"/>
+        <choice value="bubbles"/>
+        <choice value="islands"/>
+      </choices>
+      <default>'plain'</default>
+      <summary>Glass around the items on the bar</summary>
+      <description>plain: no glass around the items. bubbles: each item sits in its own small glass bubble. islands: the left side, the clock and the right side each sit in one glass bubble.</description>
+    </key>
+
     <key name="hover-highlight" type="b">
       <default>true</default>
       <summary>Highlight items when the mouse is over them</summary>

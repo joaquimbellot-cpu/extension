@@ -45,6 +45,7 @@ const BLUR_EFFECT_NAME = 'frosted-top-bar-blur';
 
 const PANEL_CLASS = 'fgb-panel';
 const TINTED_CLASS = 'fgb-tinted';
+const ISLAND_CLASS = 'fgb-island';
 const SOLID_CLASS = 'fgb-solid';
 const BACKDROP_CLASS = 'fgb-backdrop';
 const SOLID_CHECK_DELAY_MS = 60;
@@ -285,6 +286,7 @@ export default class FrostedTopBarExtension extends Extension {
         this._setCustomClock('');
         this._placeClock('center');
         this._setActivitiesHidden(false);
+        this._syncIslands(false);
         this._unloadStylesheet(true);
 
         if (this._panel) {
@@ -519,6 +521,40 @@ export default class FrostedTopBarExtension extends Extension {
                 [`icon-size: ${(1.091 * o.iconSize / 100).toFixed(3)}em;`]);
         }
 
+        // Glass bubbles around each item, or glass islands around each side
+        // of the bar. Light glass with a bright edge on light windows, faint
+        // white glass on dark ones. (The theme gives each item a 3 px clear
+        // border; 1 px edge + 2 px margin keeps the same size.)
+        const S = `${T}.${SOLID_CLASS}`;
+        const bubble = (pre, dark) => {
+            const glass = dark ? [
+                'background-gradient-direction: vertical;',
+                'background-gradient-start: rgba(255, 255, 255, 0.80);',
+                'background-gradient-end: rgba(255, 255, 255, 0.52);',
+                'border: 1px solid rgba(255, 255, 255, 0.90);',
+                'box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.12);',
+            ] : [
+                'background-gradient-direction: vertical;',
+                'background-gradient-start: rgba(255, 255, 255, 0.20);',
+                'background-gradient-end: rgba(255, 255, 255, 0.07);',
+                'border: 1px solid rgba(255, 255, 255, 0.24);',
+                'box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.20);',
+            ];
+            if (o.itemStyle === 'bubbles') {
+                rule([`${pre} .panel-button`], [...glass, 'border-radius: 999px;', 'margin: 2px 2px;']);
+            } else if (o.itemStyle === 'islands') {
+                rule([`${pre} .${ISLAND_CLASS}`], [...glass, 'border-radius: 999px;', 'margin: 2px 3px;', 'padding: 0 3px;']);
+                rule([`${pre} .${ISLAND_CLASS} .panel-button`], ['border-radius: 999px;']);
+            }
+        };
+        if (o.itemStyle === 'bubbles' || o.itemStyle === 'islands') {
+            bubble(P, false);
+            if (o.darkText)
+                bubble(T, true);
+            if (o.solidText)
+                bubble(S, o.solidDark);
+        }
+
         // Hover and "menu open" highlight. The clock draws its highlight on
         // the inner label, so it gets its own selectors. White highlights by
         // default (also in the clear overview bar); dark ones on light glass.
@@ -542,7 +578,6 @@ export default class FrostedTopBarExtension extends Extension {
         if (o.darkText)
             highlight(T, [0, 0, 0]);
         // Solid in the colour of the window under it: its own text colour.
-        const S = `${T}.${SOLID_CLASS}`;
         if (o.solidText)
             highlight(S, o.solidDark ? [0, 0, 0] : [255, 255, 255]);
 
@@ -918,6 +953,7 @@ export default class FrostedTopBarExtension extends Extension {
             textColor,
             solidText,
             solidDark,
+            itemStyle: s.get_string('item-style'),
             modernClock: s.get_boolean('modern-clock'),
             clockFont: sanitizeFont(s.get_string('clock-font')),
             clockSize: clamp(s.get_int('clock-size'), 70, 160),
@@ -930,6 +966,7 @@ export default class FrostedTopBarExtension extends Extension {
         this._placeClock(s.get_string('clock-position'));
         this._setCustomClock(s.get_string('clock-format').trim());
         this._syncWidgets();
+        this._syncIslands(s.get_string('item-style') === 'islands');
 
         // ---- Blur: our own, or leave it to Blur my Shell, or none ----
         // Not needed when the bar is solid, or when black fills the space
@@ -1228,6 +1265,18 @@ export default class FrostedTopBarExtension extends Extension {
         this._widgets = {};
         this._stats?.destroy();
         this._stats = null;
+    }
+
+    /** Mark the sides of the bar that have something on them as glass islands. */
+    _syncIslands(on) {
+        for (const box of [Main.panel._leftBox, Main.panel._centerBox, Main.panel._rightBox]) {
+            if (!box)
+                continue;
+            if (on && box.get_children().some(c => c.visible))
+                box.add_style_class_name(ISLAND_CLASS);
+            else
+                box.remove_style_class_name(ISLAND_CLASS);
+        }
     }
 
     _toggleClass(name, on) {
