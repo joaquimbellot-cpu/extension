@@ -8,15 +8,57 @@
 //            fullscreen window the whole screen, so the window is scaled
 //            down on the y axis rather than resized; clicks still land in
 //            the right place because GNOME maps them through the scaling.)
+//   reveal   Like a Mac: the bar hides, and slides down over the app when
+//            the pointer is pushed against the top edge of the screen. It
+//            slides away again once the pointer leaves it (and no menu of
+//            the bar is open).
 //   overlay  The bar stays on top of the fullscreen window.
 //   hide     GNOME's normal behaviour: the bar hides.
 
+import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {PressureBarrier} from 'resource:///org/gnome/shell/ui/layout.js';
 
 const RESYNC_DELAY_MS = 350; // after GNOME's own fullscreen animation
+// Reveal: how hard to push against the top edge (pixels within the time),
+// the slide, and how long the pointer must be away before the bar goes.
+const REVEAL_PRESSURE = 80;
+const REVEAL_PRESSURE_TIMEOUT_MS = 1000;
+const REVEAL_SLIDE_MS = 200;
+const REVEAL_CHECK_MS = 120;
+const REVEAL_HIDE_AFTER_MS = 450;
+
+/** A pointer barrier; GNOME 46+ wants the backend, GNOME 45 the display. */
+function makeBarrier(params) {
+    try {
+        return new Meta.Barrier({backend: global.backend, ...params});
+    } catch (_e) {
+        return new Meta.Barrier({display: global.display, ...params});
+    }
+}
+
+function setUnredirect(allowed) {
+    // Fullscreen apps can skip the desktop's drawing entirely ("unredirect"),
+    // which would hide the bar slid over them. GNOME 48+ / older.
+    try {
+        if (global.compositor?.disable_unredirect) {
+            if (allowed)
+                global.compositor.enable_unredirect();
+            else
+                global.compositor.disable_unredirect();
+        } else if (allowed) {
+            Meta.enable_unredirect_for_display(global.display);
+        } else {
+            Meta.disable_unredirect_for_display(global.display);
+        }
+    } catch (e) {
+        console.log(`[Frosted Top Bar] Could not change unredirect: ${e}`);
+    }
+}
 
 export class FullscreenKeeper {
     constructor(settings) {
@@ -27,6 +69,14 @@ export class FullscreenKeeper {
         this._timeoutId = 0;
         this._trackData = null;
         this._origTrackFullscreen = true;
+        // Reveal mode
+        this._pressure = null;
+        this._barrier = null;
+        this._barrierRect = null;
+        this._revealed = false;
+        this._revealCheckId = 0;
+        this._awaySince = 0;
+        this._unredirectOff = false;
     }
 
     enable() {
@@ -58,6 +108,8 @@ export class FullscreenKeeper {
         }
         for (const actor of [...this._squeezed.keys()])
             this._unsqueeze(actor);
+        this._hideRevealed(false);
+        this._removeBarrier();
         this._setKeepBar(false);
     }
 
@@ -109,7 +161,9 @@ export class FullscreenKeeper {
 
     _sync() {
         const mode = this._settings.get_string('fullscreen-mode');
-        this._setKeepBar(mode === 'squeeze' || mode === 'overlay');
+        this._syncReveal(mode === 'reveal');
+        if (mode !== 'reveal')
+            this._setKeepBar(mode === 'squeeze' || mode === 'overlay');
 
         const lm = Main.layoutManager;
         const panelBox = lm.panelBox;
@@ -165,5 +219,130 @@ export class FullscreenKeeper {
         actor.scale_y = 1;
         actor.translation_y = 0;
         actor.set_pivot_point(0, 0);
+    }
+
+    // ---- Reveal: slide the bar down over a fullscreen app ------------------
+
+    _syncReveal(on) {
+        const monitor = Main.layoutManager.primaryMonitor;
+        const fullscreen = on && !!monitor?.inFullscreen;
+        if (!fullscreen) {
+            this._hideRevealed(false);
+            this._removeBarrier();
+            if (!on)
+                return;
+            // Back to GNOME's normal hiding while nothing is fullscreen.
+            this._setKeepBar(false);
+            return;
+        }
+        if (!this._revealed)
+            this._setKeepBar(false);
+        this._ensureBarrier(monitor);
+    }
+
+    _ensureBarrier(monitor) {
+        const rect = [monitor.x, monitor.y, monitor.width];
+        if (this._barrier && this._barrierRect?.every((v, i) => v === rect[i]))
+            return;
+        this._removeBarrier();
+        if ((global.backend.capabilities & Meta.BackendCapabilities.BARRIERS) === 0)
+            return;
+        this._pressure = new PressureBarrier(REVEAL_PRESSURE, REVEAL_PRESSURE_TIMEOUT_MS,
+            Shell.ActionMode.NORMAL);
+        this._pressure.connect('trigger', () => this._reveal());
+        this._barrier = makeBarrier({
+            x1: monitor.x, x2: monitor.x + monitor.width,
+            y1: monitor.y, y2: monitor.y,
+            directions: Meta.BarrierDirection.POSITIVE_Y,
+        });
+        this._pressure.addBarrier(this._barrier);
+        this._barrierRect = rect;
+    }
+
+    _removeBarrier() {
+        if (this._pressure) {
+            this._pressure.destroy();
+            this._pressure = null;
+        }
+        if (this._barrier) {
+            this._barrier.destroy();
+            this._barrier = null;
+        }
+        this._barrierRect = null;
+    }
+
+    /** Pushed against the top edge: slide the bar down over the app. */
+    _reveal() {
+        if (this._revealed)
+            return;
+        const panelBox = Main.layoutManager.panelBox;
+        this._revealed = true;
+        this._unredirectOff = true;
+        setUnredirect(false);
+        this._setKeepBar(true);
+        panelBox.remove_all_transitions();
+        panelBox.translation_y = -panelBox.height;
+        panelBox.ease({
+            translation_y: 0,
+            duration: REVEAL_SLIDE_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+        this._awaySince = 0;
+        if (!this._revealCheckId) {
+            this._revealCheckId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, REVEAL_CHECK_MS, () => {
+                if (this._pointerAway())
+                    this._awaySince ||= GLib.get_monotonic_time();
+                else
+                    this._awaySince = 0;
+                if (this._awaySince && GLib.get_monotonic_time() - this._awaySince >= REVEAL_HIDE_AFTER_MS * 1000) {
+                    this._revealCheckId = 0;
+                    this._hideRevealed(true);
+                    return GLib.SOURCE_REMOVE;
+                }
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
+    }
+
+    _pointerAway() {
+        if (Main.panel.menuManager?.activeMenu)
+            return false;
+        const panelBox = Main.layoutManager.panelBox;
+        const [, y] = global.get_pointer();
+        const [, boxY] = panelBox.get_transformed_position();
+        return y > boxY + panelBox.height + 4;
+    }
+
+    _hideRevealed(animate) {
+        if (this._revealCheckId) {
+            GLib.source_remove(this._revealCheckId);
+            this._revealCheckId = 0;
+        }
+        if (!this._revealed)
+            return;
+        this._revealed = false;
+        const panelBox = Main.layoutManager.panelBox;
+        const done = () => {
+            panelBox.translation_y = 0;
+            if (!this._revealed) {
+                // Let GNOME hide it again for the fullscreen app.
+                this._setKeepBar(false);
+                if (this._unredirectOff) {
+                    this._unredirectOff = false;
+                    setUnredirect(true);
+                }
+            }
+        };
+        panelBox.remove_all_transitions();
+        if (!animate) {
+            done();
+            return;
+        }
+        panelBox.ease({
+            translation_y: -panelBox.height,
+            duration: REVEAL_SLIDE_MS,
+            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onStopped: done,
+        });
     }
 }

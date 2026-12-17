@@ -4,9 +4,13 @@ A GNOME Shell extension for Ubuntu that turns the black top bar into frosted gla
 You can make the bar float with rounded corners, and change its colours, shape, text
 and clock from a settings window.
 
-Since version 6 the default is a **plum pill floating on a black strip**. When a window
-fills the screen, the gaps close and the bar turns solid, so no space is wasted. It also
-adds a few things to the bar:
+Since version 8 the default is **clean glass, like a Mac**: a slim 26 px see-through
+strip across the top with Inter letters. When a window fills the screen, the bar takes
+the colour of the top of that window, so the bar and, say, Chrome's tab strip look like
+one piece (with dark text on light windows). Fullscreen apps can keep the bar, or hide it
+and slide it down when you push the pointer to the top, like a Mac. The plum pill from
+version 6 is still one click away under Quick themes. It also adds a few things to the
+bar:
 
 - **RAM ring**: how full the memory is. Click it for your computer details (memory,
   processor, graphics, disk, swap, temperature, internet, time since start, and the apps
@@ -14,8 +18,8 @@ adds a few things to the bar:
 - **Internet speed**: download and upload, right now.
 - **Coffee cup**: click it to keep the screen awake (no dimming, locking or sleep).
 - **Workspace numbers** in place of the Activities button.
-- **Rounded letters** (the Nunito font, installed by the installer) and the day and time
-  in the middle ("Wed 10:29").
+- **Clean letters** (Inter, close to the Mac's font; the rounded Nunito is there too, both
+  installed by the installer) and the day and time in the middle ("Wed 10:29").
 
 ![The new bar: on the desktop, with a full-screen window, and the details menu](docs/new-bar.png)
 
@@ -43,8 +47,9 @@ The installer checks your GNOME version first. If it is older than 45 it stops a
 changes nothing.
 
 Already have an older version? Run the same line again, then log out and in.
-Your settings are kept, except that updating from version 5 or older switches the bar
-once to the new plum pill look (pick another quick theme any time).
+Your settings are kept, except that updating from version 7 or older switches the bar
+once to the new clean glass look (pick another quick theme any time, the plum pill is
+still there).
 
 ## Change the look
 
@@ -59,7 +64,7 @@ Changes show up straight away, without logging out.
 The settings window has six tabs:
 
 - **Look**
-  - Quick themes: Plum pill (the default), Midnight glass (full width), Floating glass, Frosted white,
+  - Quick themes: Clean glass (the default), Plum pill, Midnight glass (full width), Floating glass, Frosted white,
     Crystal clear, Ocean, Sunset, Mint, Floating island, Classic solid. One click to try one.
   - Tint colour, transparency, and an optional two-colour gradient.
   - Blur: automatic (works with Blur my Shell), built-in, or off. Blur strength.
@@ -67,14 +72,16 @@ The settings window has six tabs:
   - Keep the glass in the Activities overview, or let it turn clear like normal GNOME.
 - **Layout**
   - Fullscreen apps: by default the bar stays when an app or video goes fullscreen, and the
-    app is drawn slightly shorter so it starts just below the bar. You can also keep the bar
-    on top of the app, or hide it like normal GNOME (Layout tab > Fullscreen apps).
+    app is drawn slightly shorter so it starts just below the bar. "Like a Mac" hides the
+    bar and slides it down over the app when you push the pointer against the top of the
+    screen. You can also keep the bar on top of the app, or hide it like normal GNOME
+    (Layout tab > Fullscreen apps).
   - Floating on or off, with separate gaps above, at the sides and below the bar. Rounded
     corners and the shadow are for the floating bar.
     Big side gaps make a short "island" bar in the middle.
   - Black around the bar: fill the gaps with a colour instead of the wallpaper.
   - Turn solid and close the gaps when a window fills the screen (maximised, or snapped
-    to the top).
+    to the top), in the colour of that window or in the bar's own colour.
   - Roundness, and whether the top and bottom corners are rounded.
   - Bar height and inner padding.
   - Space between items, the hover highlight and its shape (pill, rounded, square).
@@ -83,7 +90,8 @@ The settings window has six tabs:
   - RAM (a ring, or the words "RAM 62%"), internet speed (download and upload, or
     download only), the coffee cup, and workspace numbers. Each one on or off.
 - **Text & clock**
-  - The font for the whole bar (Nunito, the rounded one, by default).
+  - The font for the whole bar (Inter, the clean Mac-like one, by default; Nunito is the
+    rounded one).
   - Text and icon colour: automatic, white, dark, or your own colour.
   - Text size, text weight, icon size.
   - Clock style, clock font (a font picker) and clock size.
@@ -189,8 +197,9 @@ frosted-top-bar@hunch8/       the extension (ESM, GNOME 45+)
   prefs.js                    the settings window (libadwaita)
   stylesheet.css              small static styles
   schemas/                    GSettings schema
-fonts/                        Nunito (SIL Open Font License, see fonts/OFL.txt); the
-                              installer puts it in ~/.local/share/fonts/frosted-top-bar
+fonts/                        Inter and Nunito (SIL Open Font License, see
+                              fonts/Inter-OFL.txt and fonts/OFL.txt); the installer
+                              puts them in ~/.local/share/fonts/frosted-top-bar
 install-frosted-top-bar.sh    one-command installer (generated, do not edit by hand)
 uninstall-frosted-top-bar.sh  removes the extension and its settings
 tools/build.sh                checks the files, rebuilds the installer and dist/*.zip

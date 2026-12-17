@@ -12,7 +12,11 @@
 //    or left to Blur my Shell.
 //  * A black strip can fill the space around a floating bar, and the bar can
 //    turn solid and close its gaps while a window touches it (maximised or
-//    snapped to the top), so no space looks wasted.
+//    snapped to the top), so no space looks wasted. The solid bar can take
+//    the colour of the top of that window (Chrome's tab strip, an app's
+//    header bar), found by reading a few pixels just below the bar, so the
+//    bar and the window look like one piece.
+//  * What happens with fullscreen apps is in fullscreen.js.
 //  * The RAM ring with its computer details menu, the internet speed, the
 //    coffee cup (keep awake) and the workspace numbers are in widgets.js.
 //  * The lock screen look (clear or blurred wallpaper, darkness, tint) is in
@@ -44,6 +48,11 @@ const TINTED_CLASS = 'fgb-tinted';
 const SOLID_CLASS = 'fgb-solid';
 const BACKDROP_CLASS = 'fgb-backdrop';
 const SOLID_CHECK_DELAY_MS = 60;
+// Matching the window's colour: where and when to look.
+const MATCH_DELAYS_MS = [140, 700]; // after a change: soon, and once animations are done
+const MATCH_POLL_MS = 2000; // while a window touches the bar (catches tab or theme changes)
+const MATCH_XS = [0.06, 0.14, 0.22, 0.30, 0.70, 0.78, 0.86, 0.94]; // away from the middle (notifications)
+const MATCH_MIN_VOTES = 3;
 const DARK_TEXT = '#1d1d1f';
 const UPDATE_DELAY_MS = 80;
 
@@ -89,6 +98,58 @@ function luminance([r, g, b]) {
 function sanitizeFont(str) {
     // Keep only characters that are safe inside a CSS string.
     return (str || '').replace(/[^\w\s\-.]/g, '').trim();
+}
+
+/**
+ * The colour of one pixel of the screen, as [r, g, b], or null.
+ * Shell.Screenshot.pick_color paints just that pixel, so it is cheap.
+ * GNOME 45 and 46 give a Clutter.Color, 47+ a Cogl.Color: both have
+ * red/green/blue.
+ */
+function pickColor(shot, x, y) {
+    return new Promise(resolve => {
+        try {
+            shot.pick_color(x, y, (obj, res) => {
+                try {
+                    const out = obj.pick_color_finish(res);
+                    const c = Array.isArray(out) ? out[out.length - 1] : out;
+                    resolve(c && 'red' in c ? [c.red, c.green, c.blue] : null);
+                } catch (_e) {
+                    resolve(null);
+                }
+            });
+        } catch (_e) {
+            resolve(null);
+        }
+    });
+}
+
+/** The colour most of the samples agree on, or null if they do not agree. */
+function commonColor(samples) {
+    const groups = new Map();
+    for (const c of samples) {
+        if (!c)
+            continue;
+        const key = ((c[0] >> 3) << 10) | ((c[1] >> 3) << 5) | (c[2] >> 3);
+        const g = groups.get(key) ?? {n: 0, sum: [0, 0, 0]};
+        g.n++;
+        g.sum = g.sum.map((v, i) => v + c[i]);
+        groups.set(key, g);
+    }
+    let best = null;
+    for (const g of groups.values()) {
+        if (!best || g.n > best.n)
+            best = g;
+    }
+    if (!best || best.n < MATCH_MIN_VOTES)
+        return null;
+    return best.sum.map(v => Math.round(v / best.n));
+}
+
+function sameColor(a, b) {
+    if (!a || !b)
+        return a === b;
+    return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) <= 6;
 }
 
 export default class FrostedTopBarExtension extends Extension {
@@ -154,6 +215,14 @@ export default class FrostedTopBarExtension extends Extension {
         this._solid = false;
         this._winWatch = null;
         this._solidCheckId = 0;
+        this._matchColor = null;
+        this._matchOn = false;
+        this._matchTimers = [];
+        this._matchPollId = 0;
+        this._matchBusy = false;
+        this._matchAgain = false;
+        this._matchFocusId = 0;
+        this._matchShowId = 0;
         this._stats = null;
         this._widgets = {};
 
@@ -210,6 +279,7 @@ export default class FrostedTopBarExtension extends Extension {
         this._unwatchBlurMyShell();
 
         this._stopWindowWatch();
+        this._syncColorMatch(false);
         this._destroyWidgets();
         this._removeBlur();
         this._setCustomClock('');
@@ -471,6 +541,10 @@ export default class FrostedTopBarExtension extends Extension {
         highlight(P, [255, 255, 255]);
         if (o.darkText)
             highlight(T, [0, 0, 0]);
+        // Solid in the colour of the window under it: its own text colour.
+        const S = `${T}.${SOLID_CLASS}`;
+        if (o.solidText)
+            highlight(S, o.solidDark ? [0, 0, 0] : [255, 255, 255]);
 
         // Text and icon colour (only while the glass is showing).
         // Workspace numbers: the one you are on is brighter, with a soft pill.
@@ -484,6 +558,8 @@ export default class FrostedTopBarExtension extends Extension {
         wsRules(P, [255, 255, 255, 1]);
         if (o.textColor)
             wsRules(T, parseColor(o.textColor, [255, 255, 255, 1]));
+        if (o.solidText)
+            wsRules(S, parseColor(o.solidText, [255, 255, 255, 1]));
 
         // Details menu in the colour of the bar, with white text. (Its rows
         // are not clickable, which GNOME shows as grey text, so set it here.)
@@ -494,13 +570,17 @@ export default class FrostedTopBarExtension extends Extension {
             rule(['.fgb-details .fgb-d-dim'], ['color: rgba(255, 255, 255, 0.6);']);
         }
 
-        if (o.textColor) {
-            rule([`${T} .panel-button`, `${T} .panel-button:hover`, `${T} .panel-button:active`,
-                `${T} .panel-button:checked`, `${T} .panel-button:focus`,
-                `${T} .panel-button .clock`, `${T} .panel-button StLabel`, `${T} .panel-button StIcon`],
-            [`color: ${o.textColor};`]);
-            rule([`${T} #panelActivities .workspace-dot`], [`background-color: ${o.textColor};`]);
-        }
+        const textRules = (pre, color) => {
+            rule([`${pre} .panel-button`, `${pre} .panel-button:hover`, `${pre} .panel-button:active`,
+                `${pre} .panel-button:checked`, `${pre} .panel-button:focus`,
+                `${pre} .panel-button .clock`, `${pre} .panel-button StLabel`, `${pre} .panel-button StIcon`],
+            [`color: ${color};`]);
+            rule([`${pre} #panelActivities .workspace-dot`], [`background-color: ${color};`]);
+        };
+        if (o.textColor)
+            textRules(T, o.textColor);
+        if (o.solidText)
+            textRules(S, o.solidText);
 
         // Clock.
         rule([`${P} .panel-button .clock`], [
@@ -512,7 +592,7 @@ export default class FrostedTopBarExtension extends Extension {
 
         // Keep GNOME's red "recording" and orange "sharing" pills as they are.
         // (Same specificity as the rules above, so these must come last.)
-        for (const pre of [P, T]) {
+        for (const pre of o.solidText ? [P, T, S] : [P, T]) {
             rule([`${pre} .panel-button.screen-recording-indicator:hover`, `${pre} .panel-button.screen-recording-indicator:focus`],
                 ['box-shadow: inset 0 0 0 100px #d61f2d;', 'color: whitesmoke;']);
             rule([`${pre} .panel-button.screen-recording-indicator:active`, `${pre} .panel-button.screen-recording-indicator:checked`],
@@ -522,10 +602,10 @@ export default class FrostedTopBarExtension extends Extension {
             rule([`${pre} .panel-button.screen-sharing-indicator:active`, `${pre} .panel-button.screen-sharing-indicator:checked`],
                 ['box-shadow: inset 0 0 0 100px #ff902e;', 'color: whitesmoke;']);
         }
-        if (o.textColor) {
+        for (const pre of [o.textColor ? T : null, o.solidText ? S : null].filter(Boolean)) {
             const pills = ['screen-recording-indicator', 'screen-sharing-indicator'];
-            rule(pills.flatMap(c => [`${T} .panel-button.${c}`,
-                `${T} .panel-button.${c} StLabel`, `${T} .panel-button.${c} StIcon`]),
+            rule(pills.flatMap(c => [`${pre} .panel-button.${c}`,
+                `${pre} .panel-button.${c} StLabel`, `${pre} .panel-button.${c} StIcon`]),
             ['color: whitesmoke;']);
         }
 
@@ -753,15 +833,29 @@ export default class FrostedTopBarExtension extends Extension {
             'border-radius: 0;',
             'border: 0 solid transparent;',
         ];
+        // Its colour: the tint, or the colour of the window under the bar
+        // ("match the window"), so the bar and, say, Chrome's tab strip look
+        // like one piece. Text turns dark on light windows.
+        const matchWindow = smartSolid && showGlass && s.get_string('solid-color') === 'window';
+        this._syncColorMatch(matchWindow);
+        const matched = matchWindow ? this._matchColor : null;
         const solidGlass = [
-            `background-color: ${rgba(tint, 1)} !important;`,
+            `background-color: ${rgba(matched ?? tint, 1)} !important;`,
             'border-color: transparent !important;',
             'box-shadow: none !important;',
         ];
-        if (gradient) {
+        if (gradient && !matched) {
             solidGlass.push(`background-gradient-start: ${rgba(tint, 1)} !important;`);
             solidGlass.push(`background-gradient-end: ${rgba(tint2, 1)} !important;`);
+        } else if (gradient) {
+            solidGlass.push('background-gradient-direction: none !important;');
         }
+        // The solid bar is not see-through, so pick the text colour from its
+        // own colour (unless you chose a text colour yourself).
+        const solidFill = matched ?? (gradient ? tint.map((v, i) => (v + tint2[i]) / 2) : tint);
+        const autoText = matched || s.get_string('text-color-mode') === 'auto';
+        const solidDark = autoText && luminance(solidFill) > 0.6;
+        const solidText = autoText ? (solidDark ? DARK_TEXT : '#ffffff') : null;
 
         // ---- Text and icon colour ----
         let textColor = null;
@@ -822,6 +916,8 @@ export default class FrostedTopBarExtension extends Extension {
             hover: s.get_boolean('hover-highlight'),
             darkText,
             textColor,
+            solidText,
+            solidDark,
             modernClock: s.get_boolean('modern-clock'),
             clockFont: sanitizeFont(s.get_string('clock-font')),
             clockSize: clamp(s.get_int('clock-size'), 70, 160),
@@ -929,6 +1025,9 @@ export default class FrostedTopBarExtension extends Extension {
                 this._solid = solid;
                 this._update();
             }
+            // A window moved, resized, opened or closed: its colour may differ.
+            if (solid)
+                this._queueColorMatch();
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -961,6 +1060,116 @@ export default class FrostedTopBarExtension extends Extension {
                 return true;
         }
         return false;
+    }
+
+    // ---- Match the colour of the window under the bar -----------------------
+    //
+    // While a window touches the bar, look at a row of pixels just below the
+    // bar (the top of that window: Chrome's tab strip, an app's header bar)
+    // and paint the solid bar in the colour most of them share. Looked at
+    // again shortly after anything changes, and every two seconds while a
+    // window touches the bar, so switching tabs, themes or windows follows.
+
+    _syncColorMatch(on) {
+        if (on === this._matchOn) {
+            return;
+        }
+        this._matchOn = on;
+        const panelBox = Main.layoutManager.panelBox;
+        if (on) {
+            this._matchFocusId = global.display.connect('notify::focus-window', () => this._queueColorMatch());
+            // The bar coming back (say, slid down over a fullscreen app).
+            this._matchShowId = panelBox.connect('notify::visible', () => {
+                if (panelBox.visible)
+                    this._queueColorMatch();
+            });
+            this._queueColorMatch();
+            return;
+        }
+        if (this._matchFocusId) {
+            global.display.disconnect(this._matchFocusId);
+            this._matchFocusId = 0;
+        }
+        if (this._matchShowId) {
+            panelBox.disconnect(this._matchShowId);
+            this._matchShowId = 0;
+        }
+        for (const id of this._matchTimers)
+            GLib.source_remove(id);
+        this._matchTimers = [];
+        if (this._matchPollId) {
+            GLib.source_remove(this._matchPollId);
+            this._matchPollId = 0;
+        }
+        this._matchColor = null;
+    }
+
+    /** Look again soon, and once more after GNOME's window animations. */
+    _queueColorMatch() {
+        if (!this._matchOn)
+            return;
+        for (const id of this._matchTimers)
+            GLib.source_remove(id);
+        this._matchTimers = MATCH_DELAYS_MS.map(delay => {
+            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+                this._matchTimers = this._matchTimers.filter(t => t !== id);
+                this._matchWindowColor();
+                return GLib.SOURCE_REMOVE;
+            });
+            return id;
+        });
+        if (!this._matchPollId) {
+            this._matchPollId = GLib.timeout_add(GLib.PRIORITY_LOW, MATCH_POLL_MS, () => {
+                if (this._solid)
+                    this._matchWindowColor();
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
+    }
+
+    async _matchWindowColor() {
+        if (!this._matchOn || !this._solid || !this._panel)
+            return;
+        if (this._matchBusy) {
+            this._matchAgain = true;
+            return;
+        }
+        // Something covers the row below the bar: a menu, the overview.
+        if (Main.overview.visible || Main.panel.menuManager?.activeMenu)
+            return;
+        const monitor = Main.layoutManager.primaryMonitor;
+        const panelBox = Main.layoutManager.panelBox;
+        if (!monitor || !panelBox.visible)
+            return;
+
+        this._matchBusy = true;
+        let color = null;
+        try {
+            const scale = this._themeContext?.scale_factor ?? 1;
+            const [, boxY] = panelBox.get_transformed_position();
+            const y = Math.round(boxY + panelBox.height + 2 * scale);
+            const shot = new Shell.Screenshot();
+            const samples = [];
+            for (const fx of MATCH_XS)
+                samples.push(await pickColor(shot, Math.round(monitor.x + monitor.width * fx), y));
+            color = commonColor(samples);
+        } catch (e) {
+            console.log(`[Frosted Top Bar] Could not read the window colour: ${e}`);
+        } finally {
+            this._matchBusy = false;
+        }
+        if (!this._matchOn)
+            return;
+        // No clear answer (a busy picture, a window still sliding in): keep
+        // the last colour rather than flashing back to the tint.
+        if (color && !sameColor(color, this._matchColor)) {
+            this._matchColor = color;
+            this._update();
+        }
+        if (this._matchAgain) {
+            this._matchAgain = false;
+            this._matchWindowColor();
+        }
     }
 
     // ---- Widgets: RAM, internet speed, coffee cup, workspace numbers --------

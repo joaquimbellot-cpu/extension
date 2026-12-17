@@ -27,7 +27,7 @@ const LOOK_KEYS = [
     'blur-strength', 'border-width', 'border-color', 'shadow', 'shadow-size',
     'shadow-opacity', 'floating', 'gap-top', 'gap-sides', 'gap-bottom',
     'corner-radius', 'round-top', 'round-bottom', 'bar-height', 'bar-padding',
-    'text-color-mode', 'text-color', 'button-shape', 'backdrop',
+    'text-color-mode', 'text-color', 'button-shape', 'backdrop', 'solid-color',
 ];
 
 // The look before version 6 (a full-width midnight bar), which the older
@@ -38,11 +38,23 @@ const CLASSIC = {
     'gap-bottom': 0, 'bar-height': 32, 'bar-padding': 8, 'backdrop': false,
 };
 
+// Version 6's look: a plum pill floating on a black strip.
+const PLUM_PILL = {
+    'tint-color': '#3d1336', 'transparency': 15, 'border-width': 1, 'floating': true,
+    'backdrop': true, 'bar-height': 28, 'bar-padding': 4, 'button-shape': 'pill',
+    'solid-color': 'tint',
+};
+
 const PRESETS = [
     {
-        name: 'Plum pill',
-        description: 'The default: a plum pill on a black strip, solid when a window fills the screen',
+        name: 'Clean glass',
+        description: 'The default, like a Mac: clear glass, and the colour of the window under it when one fills the screen',
         values: {},
+    },
+    {
+        name: 'Plum pill',
+        description: 'A plum pill on a black strip, solid plum when a window fills the screen',
+        values: {...PLUM_PILL},
     },
     {
         name: 'Midnight glass',
@@ -666,6 +678,11 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         page.add(solidGroup);
         solidGroup.add(this._switchRow(settings, 'smart-solid', 'Turn solid and close the gaps',
             'The bar becomes a solid strip along the top, so the window gets all the space'));
+        const solidColor = this._comboRow(settings, 'solid-color', 'Solid colour',
+            'Matching the window makes the bar and, say, Chrome\'s tabs look like one piece',
+            ['window', 'tint'], ['Match the window', 'The bar\'s colour']);
+        solidGroup.add(solidColor);
+        this._sensitiveWhen(settings, [solidColor], 'smart-solid', s => s.get_boolean('smart-solid'));
 
         // ---- Shape and size ----
         const shape = new Adw.PreferencesGroup({
@@ -700,9 +717,11 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         items.add(hideActivities);
         this._sensitiveWhen(settings, [hideActivities], 'workspace-numbers', s => !s.get_boolean('workspace-numbers'));
         items.add(this._comboRow(settings, 'fullscreen-mode', 'Fullscreen apps',
-            'What the bar does when an app or video goes fullscreen',
-            ['squeeze', 'overlay', 'hide'],
-            ['Keep the bar, app fits below it', 'Keep the bar on top of the app', 'Hide the bar (normal GNOME)']));
+            'What the bar does when an app or video goes fullscreen. Like a Mac: it hides, and ' +
+            'slides down when you push the pointer against the top of the screen',
+            ['squeeze', 'reveal', 'overlay', 'hide'],
+            ['Keep the bar, app fits below it', 'Like a Mac (slides in)',
+                'Keep the bar on top of the app', 'Hide the bar (normal GNOME)']));
         items.add(this._comboRow(settings, 'clock-position', 'Clock position', 'Where the clock sits',
             ['left', 'center', 'right'], ['Left', 'Centre', 'Right']));
 
@@ -868,7 +887,7 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
         const sync = () => {
             const family = settings.get_string(key).trim();
             if (family)
-                row.subtitle = family === 'Nunito' ? 'Nunito, the rounded one' : family;
+                row.subtitle = {Nunito: 'Nunito, the rounded one', Inter: 'Inter, the clean Mac-like one'}[family] ?? family;
             else
                 row.subtitle = clockFont ? 'Same as the rest of the bar' : 'System font';
             clear.sensitive = family !== '';

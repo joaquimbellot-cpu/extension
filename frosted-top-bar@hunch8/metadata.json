@@ -1,11 +1,11 @@
 {
   "uuid": "frosted-top-bar@hunch8",
   "name": "Frosted Top Bar",
-  "description": "Turns the top bar into translucent frosted glass, with an optional floating, rounded style, nicer spacing and a modern clock. Adds a RAM ring with a computer details menu, internet speed, a keep-awake coffee cup and workspace numbers. The floating bar can sit on a black strip and turn solid when a window fills the screen. Lots of settings: themes, colours, gradient, border, shadow, gaps, text and icon size, clock text and position. Also makes the lock screen clear instead of blurred, with settings for blur, darkness and tint. Works alongside Blur my Shell and other top-bar extensions.",
+  "description": "Turns the top bar into clean, Mac-like frosted glass, with an optional floating, rounded style, nicer spacing and a modern clock. When a window fills the screen, the bar can take that window's colour (for example Chrome's tab strip), so the two look like one piece. Adds a RAM ring with a computer details menu, internet speed, a keep-awake coffee cup and workspace numbers. The floating bar can sit on a black strip and turn solid when a window fills the screen. Fullscreen apps can keep the bar, or hide it and bring it back by pushing the pointer to the top, like a Mac. Lots of settings: themes, colours, gradient, border, shadow, gaps, text and icon size, clock text and position. Also makes the lock screen clear instead of blurred, with settings for blur, darkness and tint. Works alongside Blur my Shell and other top-bar extensions.",
   "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
   "settings-schema": "org.gnome.shell.extensions.frosted-top-bar",
   "session-modes": ["user", "unlock-dialog"],
   "url": "https://github.com/joaquimbellot-cpu/extension",
-  "version": 7,
-  "version-name": "7.0"
+  "version": 8,
+  "version-name": "8.0"
 }

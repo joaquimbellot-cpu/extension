@@ -24,10 +24,17 @@ FILES=(
   metadata.json
   schemas/org.gnome.shell.extensions.frosted-top-bar.gschema.xml
 )
-# The rounded font for the bar (SIL Open Font License, see fonts/OFL.txt).
-# Installed for the user only, in ~/.local/share/fonts/frosted-top-bar.
+# Fonts for the bar, both under the SIL Open Font License: Inter, the clean
+# Mac-like one (fonts/Inter-OFL.txt), and Nunito, the rounded one
+# (fonts/OFL.txt). Installed for the user only, in
+# ~/.local/share/fonts/frosted-top-bar.
 FONTS_DIR="$ROOT/fonts"
 FONTS=(
+  Inter-Regular.ttf
+  Inter-Medium.ttf
+  Inter-SemiBold.ttf
+  Inter-Bold.ttf
+  Inter-OFL.txt
   Nunito-Regular.ttf
   Nunito-SemiBold.ttf
   Nunito-Bold.ttf
@@ -117,7 +124,7 @@ HEADER
     base64 -w 76 "$FONTS_DIR/$f"
     printf '%s\n\n' "$DELIM"
   done
-  printf '%s\n' 'fc-cache -f "$FONT_DIR" >/dev/null 2>&1 || true' 'echo "Rounded font (Nunito) installed."' ''
+  printf '%s\n' 'fc-cache -f "$FONT_DIR" >/dev/null 2>&1 || true' 'echo "Fonts (Inter and Nunito) installed."' ''
 
   cat <<FOOTER
 case " $SHELL_VERSIONS " in
@@ -137,15 +144,23 @@ reset_keys() {
     gsettings --schemadir "\$DIR/schemas" reset org.gnome.shell.extensions.frosted-top-bar "\$KEY" 2>/dev/null || true
   done
 }
-# Version 6 is the bar picked in the prototype: a floating plum pill on a
-# black strip that turns solid when a window fills the screen, 28 px, rounded
-# letters, RAM ring, internet speed, coffee cup and workspace numbers, and
-# the day and time in the middle. Coming from an older version, switch once.
+# Version 6 brought the RAM ring, internet speed, coffee cup, workspace
+# numbers and the day and time in the middle. Coming from older than 6, put
+# the shape and clock place back to the defaults once (version 8's look
+# below then takes over the colours).
 if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 6 ]; then
   reset_keys tint-color transparency border-width border-color floating gap-top gap-sides gap-bottom \\
     corner-radius round-top round-bottom bar-height bar-padding text-weight shadow gradient blur-mode \\
     clock-position
-  echo "Switched to your new bar: a plum pill on a black strip."
+fi
+# Version 8 is the clean Mac-like look: a full-width 26 px clear glass bar
+# with Inter letters, which takes the colour of a window that fills the
+# screen (so Chrome's tabs and the bar look like one piece). Coming from an
+# older version, switch once. The plum pill stays under Quick themes.
+if [ "\$UPGRADE" = yes ] && [ "\$OLD_VERSION" -lt 8 ]; then
+  reset_keys tint-color transparency border-width floating backdrop bar-height bar-padding item-spacing \\
+    button-shape bar-font text-weight solid-color
+  echo "Switched to the new clean look. Your plum pill is still under Settings > Look > Quick themes."
 fi
 if [ "\$OLD_VERSION" -lt 6 ]; then
   # "Wed 10:29", or "Wed 2:05 PM" if your clock uses 12 hours.

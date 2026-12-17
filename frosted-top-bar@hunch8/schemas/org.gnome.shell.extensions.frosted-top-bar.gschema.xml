@@ -6,14 +6,14 @@
     <!-- ===== Glass ===== -->
 
     <key name="tint-color" type="s">
-      <default>'#3d1336'</default>
+      <default>'#ffffff'</default>
       <summary>Tint colour</summary>
       <description>Colour of the glass tint, as #rrggbb or rgb(r,g,b).</description>
     </key>
 
     <key name="transparency" type="i">
       <range min="0" max="100"/>
-      <default>15</default>
+      <default>84</default>
       <summary>Transparency (percent)</summary>
       <description>0 is a solid bar, 100 is fully see-through.</description>
     </key>
@@ -65,7 +65,7 @@
 
     <key name="border-width" type="i">
       <range min="0" max="5"/>
-      <default>1</default>
+      <default>0</default>
       <summary>Border thickness in pixels (0 = no border)</summary>
     </key>
 
@@ -94,7 +94,7 @@
     <!-- ===== Shape and size ===== -->
 
     <key name="floating" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Floating bar</summary>
       <description>Detach the bar from the screen edges with small gaps.</description>
     </key>
@@ -125,7 +125,7 @@
     </key>
 
     <key name="backdrop" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Fill the space around a floating bar</summary>
       <description>Paint the gaps around a floating bar (and behind it) in one colour, instead of showing the wallpaper there.</description>
     </key>
@@ -141,6 +141,16 @@
       <description>While a window is maximised or snapped against the top of the screen, the bar becomes a solid, full-width strip without gaps, so the window gets the space.</description>
     </key>
 
+    <key name="solid-color" type="s">
+      <choices>
+        <choice value="tint"/>
+        <choice value="window"/>
+      </choices>
+      <default>'window'</default>
+      <summary>Colour of the solid bar</summary>
+      <description>tint: the bar's own colour. window: the colour of the top of the window under the bar (for example Chrome's tab strip), so the two look like one piece. Text turns dark on light windows.</description>
+    </key>
+
     <key name="round-top" type="b">
       <default>true</default>
       <summary>Round the top corners</summary>
@@ -154,23 +164,24 @@
     <key name="fullscreen-mode" type="s">
       <choices>
         <choice value="squeeze"/>
+        <choice value="reveal"/>
         <choice value="overlay"/>
         <choice value="hide"/>
       </choices>
       <default>'squeeze'</default>
       <summary>Top bar with fullscreen apps</summary>
-      <description>squeeze: keep the bar and make fullscreen windows start just below it. overlay: keep the bar on top of fullscreen windows. hide: hide the bar, like normal GNOME.</description>
+      <description>squeeze: keep the bar and make fullscreen windows start just below it. reveal: hide the bar, and slide it down over the app when the pointer is pushed against the top edge (like a Mac). overlay: keep the bar on top of fullscreen windows. hide: hide the bar, like normal GNOME.</description>
     </key>
 
     <key name="bar-height" type="i">
       <range min="20" max="64"/>
-      <default>28</default>
+      <default>26</default>
       <summary>Bar height in pixels</summary>
     </key>
 
     <key name="bar-padding" type="i">
       <range min="0" max="40"/>
-      <default>4</default>
+      <default>6</default>
       <summary>Space inside the bar at the left and right ends, in pixels</summary>
     </key>
 
@@ -178,7 +189,7 @@
 
     <key name="item-spacing" type="i">
       <range min="2" max="24"/>
-      <default>10</default>
+      <default>8</default>
       <summary>Space around each item in pixels</summary>
     </key>
 
@@ -193,7 +204,7 @@
         <choice value="rounded"/>
         <choice value="square"/>
       </choices>
-      <default>'pill'</default>
+      <default>'rounded'</default>
       <summary>Shape of the highlight behind items</summary>
     </key>
 
@@ -277,9 +288,9 @@
     </key>
 
     <key name="bar-font" type="s">
-      <default>'Nunito'</default>
+      <default>'Inter'</default>
       <summary>Font for the whole bar</summary>
-      <description>A font family name. Leave empty to keep the system font. Nunito (a rounded font) is installed by the installer.</description>
+      <description>A font family name. Leave empty to keep the system font. Inter (clean, like a Mac) and Nunito (rounded) are installed by the installer.</description>
     </key>
 
     <key name="text-size" type="i">
@@ -296,7 +307,7 @@
         <choice value="semibold"/>
         <choice value="bold"/>
       </choices>
-      <default>'semibold'</default>
+      <default>'medium'</default>
       <summary>Text weight</summary>
     </key>
 
