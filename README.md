@@ -85,8 +85,6 @@ The settings window has six tabs:
   - Roundness, and whether the top and bottom corners are rounded.
   - Bar height and inner padding.
   - Space between items, the hover highlight and its shape (pill, rounded, square).
-  - Glass around the items: none (the default), a small glass bubble around each item,
-    or one glass island for each side and the clock.
   - Hide the Activities button. Move the clock to the left, centre or right.
 - **Widgets**
   - RAM (a ring, or the words "RAM 62%"), internet speed (download and upload, or

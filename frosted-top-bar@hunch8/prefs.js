@@ -707,9 +707,6 @@ export default class FrostedTopBarPreferences extends ExtensionPreferences {
             description: 'This also applies to icons from your other extensions, like a music player.',
         });
         page.add(items);
-        items.add(this._comboRow(settings, 'item-style', 'Glass around the items',
-            'Bubbles: each item in its own glass bubble. Islands: one bubble for each side and the clock',
-            ['plain', 'bubbles', 'islands'], ['None', 'Glass bubbles', 'Glass islands']));
         items.add(this._scaleRow(settings, 'item-spacing', 'Space between items', '', 2, 24, ' px'));
         items.add(this._switchRow(settings, 'hover-highlight', 'Highlight on hover',
             'Show a soft highlight when the mouse is over an item'));
